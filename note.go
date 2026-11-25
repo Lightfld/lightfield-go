@@ -499,12 +499,17 @@ type NoteDefinitionsResponse struct {
 	// relationships between the same two object types, such as the roles a contact can
 	// hold on an opportunity. Relationships name their group with `groupKey`.
 	RelationshipGroupDefinitions map[string]NoteDefinitionsResponseRelationshipGroupDefinition `json:"relationshipGroupDefinitions" api:"required"`
+	// Map of rule keys to the validation rules records of this object type must meet.
+	// Required fields are listed as `required` on the field instead. Absent when
+	// validation rules are not available for the object type.
+	ValidationRules map[string]NoteDefinitionsResponseValidationRule `json:"validationRules"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		FieldDefinitions             respjson.Field
 		ObjectType                   respjson.Field
 		RelationshipDefinitions      respjson.Field
 		RelationshipGroupDefinitions respjson.Field
+		ValidationRules              respjson.Field
 		ExtraFields                  map[string]respjson.Field
 		raw                          string
 	} `json:"-"`
@@ -552,6 +557,10 @@ type NoteDefinitionsResponseFieldDefinition struct {
 	// `true` for fields that are not writable via the API (e.g. AI-generated
 	// summaries, calculated fields). `false` or absent for writable fields.
 	ReadOnly bool `json:"readOnly"`
+	// Whether a record must have a value for this field to be created or saved. Absent
+	// when validation rules are not available, and on calculated and built-in fields
+	// that have no `id`.
+	Required bool `json:"required"`
 	// Whether values are entered (`MANUAL`) or calculated from a formula (`COMPUTED`).
 	// Absent on built-in fields that have no `id`.
 	//
@@ -570,6 +579,7 @@ type NoteDefinitionsResponseFieldDefinition struct {
 		AIFillablePrompt  respjson.Field
 		Formula           respjson.Field
 		ReadOnly          respjson.Field
+		Required          respjson.Field
 		ValueSource       respjson.Field
 		ExtraFields       map[string]respjson.Field
 		raw               string
@@ -888,6 +898,52 @@ func (r NoteDefinitionsResponseRelationshipGroupDefinitionInverse) RawJSON() str
 	return r.JSON.raw
 }
 func (r *NoteDefinitionsResponseRelationshipGroupDefinitionInverse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type NoteDefinitionsResponseValidationRule struct {
+	// Name of the rule, shown when a write breaks it.
+	Name string `json:"name" api:"required"`
+	// What a record the rule applies to must meet.
+	Require []NoteDefinitionsResponseValidationRuleRequire `json:"require" api:"required"`
+	// Formula deciding whether the rule applies to a record, with fields and
+	// relationships referenced by key. It can't be `true`; to always require a field,
+	// set `required` on the field.
+	When string `json:"when" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Name        respjson.Field
+		Require     respjson.Field
+		When        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r NoteDefinitionsResponseValidationRule) RawJSON() string { return r.JSON.raw }
+func (r *NoteDefinitionsResponseValidationRule) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type NoteDefinitionsResponseValidationRuleRequire struct {
+	// Identifier of the requirement.
+	ID string `json:"id" api:"required"`
+	// Formula a record the rule applies to must make true, with fields and
+	// relationships referenced by key.
+	Expression string `json:"expression" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Expression  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r NoteDefinitionsResponseValidationRuleRequire) RawJSON() string { return r.JSON.raw }
+func (r *NoteDefinitionsResponseValidationRuleRequire) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 

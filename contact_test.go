@@ -337,6 +337,7 @@ func TestContactUpdateDefinitionsWithOptionalParams(t *testing.T) {
 				Description:      githubcomlightfldlightfieldgo.String("description"),
 				Formula:          githubcomlightfldlightfieldgo.String("formula"),
 				Label:            githubcomlightfldlightfieldgo.String("label"),
+				Required:         githubcomlightfldlightfieldgo.Bool(true),
 				TypeConfiguration: githubcomlightfldlightfieldgo.ContactUpdateDefinitionsParamsFieldDefinitionTypeConfiguration{
 					Currency:       githubcomlightfldlightfieldgo.String("currency"),
 					DecimalPlaces:  githubcomlightfldlightfieldgo.Int(-9007199254740991),
@@ -375,6 +376,16 @@ func TestContactUpdateDefinitionsWithOptionalParams(t *testing.T) {
 				},
 				Label:      githubcomlightfldlightfieldgo.String("label"),
 				ObjectType: githubcomlightfldlightfieldgo.String("objectType"),
+			},
+		},
+		ValidationRules: map[string]githubcomlightfldlightfieldgo.ContactUpdateDefinitionsParamsValidationRule{
+			"foo": {
+				Name: "name",
+				Require: []githubcomlightfldlightfieldgo.ContactUpdateDefinitionsParamsValidationRuleRequire{{
+					Expression: "expression",
+					ID:         githubcomlightfldlightfieldgo.String("id"),
+				}},
+				When: "when",
 			},
 		},
 	})

@@ -378,9 +378,13 @@ func (r *ObjectService) GetSettings(ctx context.Context, entitySlug string, quer
 // stored without leading or trailing whitespace. Labels, new keys and new option
 // IDs can be at most 255 characters.
 //
+// Validation rules and `required` on fields are available only where `GET` lists
+// them. A rule that uses a field created by the same request is checked only when
+// it is saved, after that field is written.
+//
 // **[Required scopes](/using-the-api/scopes/):** `custom_objects:read`, plus
 // `config:create` to create, `config:update` to change or restore, `config:delete`
-// to archive
+// to archive or delete a rule
 //
 // **[Rate limit category](/using-the-api/rate-limits/):** Write
 func (r *ObjectService) UpdateDefinitions(ctx context.Context, entitySlug string, body ObjectUpdateDefinitionsParams, opts ...option.RequestOption) (res *ObjectUpdateDefinitionsResponse, err error) {
@@ -955,12 +959,17 @@ type ObjectDefinitionsResponse struct {
 	// relationships between the same two object types, such as the roles a contact can
 	// hold on an opportunity. Relationships name their group with `groupKey`.
 	RelationshipGroupDefinitions map[string]ObjectDefinitionsResponseRelationshipGroupDefinition `json:"relationshipGroupDefinitions" api:"required"`
+	// Map of rule keys to the validation rules records of this object type must meet.
+	// Required fields are listed as `required` on the field instead. Absent when
+	// validation rules are not available for the object type.
+	ValidationRules map[string]ObjectDefinitionsResponseValidationRule `json:"validationRules"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		FieldDefinitions             respjson.Field
 		ObjectType                   respjson.Field
 		RelationshipDefinitions      respjson.Field
 		RelationshipGroupDefinitions respjson.Field
+		ValidationRules              respjson.Field
 		ExtraFields                  map[string]respjson.Field
 		raw                          string
 	} `json:"-"`
@@ -1008,6 +1017,10 @@ type ObjectDefinitionsResponseFieldDefinition struct {
 	// `true` for fields that are not writable via the API (e.g. AI-generated
 	// summaries, calculated fields). `false` or absent for writable fields.
 	ReadOnly bool `json:"readOnly"`
+	// Whether a record must have a value for this field to be created or saved. Absent
+	// when validation rules are not available, and on calculated and built-in fields
+	// that have no `id`.
+	Required bool `json:"required"`
 	// Whether values are entered (`MANUAL`) or calculated from a formula (`COMPUTED`).
 	// Absent on built-in fields that have no `id`.
 	//
@@ -1026,6 +1039,7 @@ type ObjectDefinitionsResponseFieldDefinition struct {
 		AIFillablePrompt  respjson.Field
 		Formula           respjson.Field
 		ReadOnly          respjson.Field
+		Required          respjson.Field
 		ValueSource       respjson.Field
 		ExtraFields       map[string]respjson.Field
 		raw               string
@@ -1348,6 +1362,52 @@ func (r ObjectDefinitionsResponseRelationshipGroupDefinitionInverse) RawJSON() s
 	return r.JSON.raw
 }
 func (r *ObjectDefinitionsResponseRelationshipGroupDefinitionInverse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type ObjectDefinitionsResponseValidationRule struct {
+	// Name of the rule, shown when a write breaks it.
+	Name string `json:"name" api:"required"`
+	// What a record the rule applies to must meet.
+	Require []ObjectDefinitionsResponseValidationRuleRequire `json:"require" api:"required"`
+	// Formula deciding whether the rule applies to a record, with fields and
+	// relationships referenced by key. It can't be `true`; to always require a field,
+	// set `required` on the field.
+	When string `json:"when" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Name        respjson.Field
+		Require     respjson.Field
+		When        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r ObjectDefinitionsResponseValidationRule) RawJSON() string { return r.JSON.raw }
+func (r *ObjectDefinitionsResponseValidationRule) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type ObjectDefinitionsResponseValidationRuleRequire struct {
+	// Identifier of the requirement.
+	ID string `json:"id" api:"required"`
+	// Formula a record the rule applies to must make true, with fields and
+	// relationships referenced by key.
+	Expression string `json:"expression" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Expression  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r ObjectDefinitionsResponseValidationRuleRequire) RawJSON() string { return r.JSON.raw }
+func (r *ObjectDefinitionsResponseValidationRuleRequire) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -3052,12 +3112,17 @@ type ObjectUpdateDefinitionsResponse struct {
 	// relationships between the same two object types, such as the roles a contact can
 	// hold on an opportunity. Relationships name their group with `groupKey`.
 	RelationshipGroupDefinitions map[string]ObjectUpdateDefinitionsResponseRelationshipGroupDefinition `json:"relationshipGroupDefinitions" api:"required"`
+	// Map of rule keys to the validation rules records of this object type must meet.
+	// Required fields are listed as `required` on the field instead. Absent when
+	// validation rules are not available for the object type.
+	ValidationRules map[string]ObjectUpdateDefinitionsResponseValidationRule `json:"validationRules"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		FieldDefinitions             respjson.Field
 		ObjectType                   respjson.Field
 		RelationshipDefinitions      respjson.Field
 		RelationshipGroupDefinitions respjson.Field
+		ValidationRules              respjson.Field
 		ExtraFields                  map[string]respjson.Field
 		raw                          string
 	} `json:"-"`
@@ -3105,6 +3170,10 @@ type ObjectUpdateDefinitionsResponseFieldDefinition struct {
 	// `true` for fields that are not writable via the API (e.g. AI-generated
 	// summaries, calculated fields). `false` or absent for writable fields.
 	ReadOnly bool `json:"readOnly"`
+	// Whether a record must have a value for this field to be created or saved. Absent
+	// when validation rules are not available, and on calculated and built-in fields
+	// that have no `id`.
+	Required bool `json:"required"`
 	// Whether values are entered (`MANUAL`) or calculated from a formula (`COMPUTED`).
 	// Absent on built-in fields that have no `id`.
 	//
@@ -3123,6 +3192,7 @@ type ObjectUpdateDefinitionsResponseFieldDefinition struct {
 		AIFillablePrompt  respjson.Field
 		Formula           respjson.Field
 		ReadOnly          respjson.Field
+		Required          respjson.Field
 		ValueSource       respjson.Field
 		ExtraFields       map[string]respjson.Field
 		raw               string
@@ -3449,6 +3519,52 @@ func (r ObjectUpdateDefinitionsResponseRelationshipGroupDefinitionInverse) RawJS
 	return r.JSON.raw
 }
 func (r *ObjectUpdateDefinitionsResponseRelationshipGroupDefinitionInverse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type ObjectUpdateDefinitionsResponseValidationRule struct {
+	// Name of the rule, shown when a write breaks it.
+	Name string `json:"name" api:"required"`
+	// What a record the rule applies to must meet.
+	Require []ObjectUpdateDefinitionsResponseValidationRuleRequire `json:"require" api:"required"`
+	// Formula deciding whether the rule applies to a record, with fields and
+	// relationships referenced by key. It can't be `true`; to always require a field,
+	// set `required` on the field.
+	When string `json:"when" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Name        respjson.Field
+		Require     respjson.Field
+		When        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r ObjectUpdateDefinitionsResponseValidationRule) RawJSON() string { return r.JSON.raw }
+func (r *ObjectUpdateDefinitionsResponseValidationRule) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type ObjectUpdateDefinitionsResponseValidationRuleRequire struct {
+	// Identifier of the requirement.
+	ID string `json:"id" api:"required"`
+	// Formula a record the rule applies to must make true, with fields and
+	// relationships referenced by key.
+	Expression string `json:"expression" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Expression  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r ObjectUpdateDefinitionsResponseValidationRuleRequire) RawJSON() string { return r.JSON.raw }
+func (r *ObjectUpdateDefinitionsResponseValidationRuleRequire) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -4616,6 +4732,13 @@ type ObjectUpdateDefinitionsParams struct {
 	// one needs `label` and `objectType`. Groups are written before relationships, so
 	// a relationship in the same request can name a new group.
 	RelationshipGroupDefinitions map[string]ObjectUpdateDefinitionsParamsRelationshipGroupDefinition `json:"relationshipGroupDefinitions,omitzero"`
+	// Validation rules to create, replace or delete, keyed by rule key. A key that
+	// names no rule creates one. A rule sent replaces the stored one whole; null
+	// deletes it. Rules not sent are kept. Required fields are set with `required` on
+	// the field instead. All rule and `required` changes in a request are saved
+	// together, after the field and relationship writes, so a rule can use a field the
+	// same request creates.
+	ValidationRules map[string]ObjectUpdateDefinitionsParamsValidationRule `json:"validationRules,omitzero"`
 	paramObj
 }
 
@@ -4641,6 +4764,10 @@ type ObjectUpdateDefinitionsParamsFieldDefinition struct {
 	Archived param.Opt[bool] `json:"archived,omitzero"`
 	// Human-readable display name of the field.
 	Label param.Opt[string] `json:"label,omitzero"`
+	// Whether a record must have a value for this field to be created or saved. Absent
+	// when validation rules are not available, and on calculated and built-in fields
+	// that have no `id`.
+	Required param.Opt[bool] `json:"required,omitzero"`
 	// Whether AI fills this field automatically (`ON`), only suggests values
 	// (`SUGGEST`), or leaves it alone (`OFF`). Absent on built-in fields that have no
 	// `id`.
@@ -4840,6 +4967,46 @@ func (r ObjectUpdateDefinitionsParamsRelationshipGroupDefinitionInverse) Marshal
 	return param.MarshalObject(r, (*shadow)(&r))
 }
 func (r *ObjectUpdateDefinitionsParamsRelationshipGroupDefinitionInverse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The properties Name, Require, When are required.
+type ObjectUpdateDefinitionsParamsValidationRule struct {
+	// Name of the rule, shown when a write breaks it.
+	Name string `json:"name" api:"required"`
+	// What a record the rule applies to must meet. A requirement sent without an `id`
+	// is given one.
+	Require []ObjectUpdateDefinitionsParamsValidationRuleRequire `json:"require,omitzero" api:"required"`
+	// Formula deciding whether the rule applies to a record, with fields and
+	// relationships referenced by key. It can't be `true`; to always require a field,
+	// set `required` on the field.
+	When string `json:"when" api:"required"`
+	paramObj
+}
+
+func (r ObjectUpdateDefinitionsParamsValidationRule) MarshalJSON() (data []byte, err error) {
+	type shadow ObjectUpdateDefinitionsParamsValidationRule
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ObjectUpdateDefinitionsParamsValidationRule) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The property Expression is required.
+type ObjectUpdateDefinitionsParamsValidationRuleRequire struct {
+	// Formula a record the rule applies to must make true, with fields and
+	// relationships referenced by key.
+	Expression string `json:"expression" api:"required"`
+	// Identifier of the requirement.
+	ID param.Opt[string] `json:"id,omitzero"`
+	paramObj
+}
+
+func (r ObjectUpdateDefinitionsParamsValidationRuleRequire) MarshalJSON() (data []byte, err error) {
+	type shadow ObjectUpdateDefinitionsParamsValidationRuleRequire
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ObjectUpdateDefinitionsParamsValidationRuleRequire) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 

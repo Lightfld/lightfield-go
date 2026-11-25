@@ -336,6 +336,7 @@ func TestOpportunityUpdateDefinitionsWithOptionalParams(t *testing.T) {
 				Description:      githubcomlightfldlightfieldgo.String("description"),
 				Formula:          githubcomlightfldlightfieldgo.String("formula"),
 				Label:            githubcomlightfldlightfieldgo.String("label"),
+				Required:         githubcomlightfldlightfieldgo.Bool(true),
 				TypeConfiguration: githubcomlightfldlightfieldgo.OpportunityUpdateDefinitionsParamsFieldDefinitionTypeConfiguration{
 					Currency:       githubcomlightfldlightfieldgo.String("currency"),
 					DecimalPlaces:  githubcomlightfldlightfieldgo.Int(-9007199254740991),
@@ -374,6 +375,16 @@ func TestOpportunityUpdateDefinitionsWithOptionalParams(t *testing.T) {
 				},
 				Label:      githubcomlightfldlightfieldgo.String("label"),
 				ObjectType: githubcomlightfldlightfieldgo.String("objectType"),
+			},
+		},
+		ValidationRules: map[string]githubcomlightfldlightfieldgo.OpportunityUpdateDefinitionsParamsValidationRule{
+			"foo": {
+				Name: "name",
+				Require: []githubcomlightfldlightfieldgo.OpportunityUpdateDefinitionsParamsValidationRuleRequire{{
+					Expression: "expression",
+					ID:         githubcomlightfldlightfieldgo.String("id"),
+				}},
+				When: "when",
 			},
 		},
 	})
