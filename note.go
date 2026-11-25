@@ -59,7 +59,8 @@ func (r *NoteService) New(ctx context.Context, body NoteNewParams, opts ...optio
 	return res, err
 }
 
-// Retrieves a single note by its ID.
+// Retrieves a single note by its ID. A note attached to a meeting you cannot fully
+// see is not found, unless you created the note.
 //
 // **[Required scope](/using-the-api/scopes/):** `notes:read`
 //
@@ -76,7 +77,8 @@ func (r *NoteService) Get(ctx context.Context, id string, opts ...option.Request
 }
 
 // Updates an existing note by ID. Only included fields and relationships are
-// modified.
+// modified. A note attached to a meeting you cannot fully see is not found, unless
+// you created the note.
 //
 // `$account`, `$opportunity`, `$contact`, and `$meeting` relationships can be
 // modified via `add` and/or `remove` operations (combined in one call or
@@ -98,16 +100,18 @@ func (r *NoteService) Update(ctx context.Context, id string, body NoteUpdatePara
 	return res, err
 }
 
-// Returns a paginated list of notes. Results are sorted by when the record was
-// created in Lightfield (`createdAt`), newest first, unless you set `sort`; sort
-// by `$updatedAt` to poll for changes. Filter with `field[operator]=value`
-// parameters, which must all match, or with a JSON `filter` for `or` logic and
-// nested groups. Use `fields` to return only the fields you need, which makes
-// large pulls much smaller. Use `offset` and `limit` to paginate through results.
-// Pass `status=trashed` to list notes currently in the trash instead of live
-// records. Listing trashed records additionally requires the `notes:restore`
-// scope. See <u>[List endpoints](/using-the-api/list-endpoints/)</u> for more
-// information about pagination.
+// Returns a paginated list of notes. A note attached to a meeting you cannot fully
+// see is left out, unless you created the note. Results are sorted by when the
+// record was created in Lightfield (`createdAt`), newest first, unless you set
+// `sort`; sort by `$updatedAt` to poll for changes. Filter with
+// `field[operator]=value` parameters, which must all match, or with a JSON
+// `filter` for `or` logic and nested groups. Use `fields` to return only the
+// fields you need, which makes large pulls much smaller. Use `offset` and `limit`
+// to paginate through results. Pass `status=trashed` to list notes currently in
+// the trash instead of live records. Listing trashed records additionally requires
+// the `notes:restore` scope. See
+// <u>[List endpoints](/using-the-api/list-endpoints/)</u> for more information
+// about pagination.
 //
 // **[Required scope](/using-the-api/scopes/):** `notes:read`
 //
@@ -120,7 +124,8 @@ func (r *NoteService) List(ctx context.Context, query NoteListParams, opts ...op
 }
 
 // Moves a note to the trash. The note is soft-deleted and may be restored from the
-// Lightfield UI.
+// Lightfield UI. A note attached to a meeting you cannot fully see is not found,
+// unless you created the note.
 //
 // Calling delete on an already-trashed note is a no-op and returns the existing
 // record.
@@ -160,6 +165,9 @@ func (r *NoteService) Definitions(ctx context.Context, query NoteDefinitionsPara
 //
 // Calling restore on a note that is not trashed is a no-op and returns the
 // existing record.
+//
+// A note attached to a meeting you cannot fully see is not found, unless you
+// created the note.
 //
 // **[Required scope](/using-the-api/scopes/):** `notes:restore`
 //
