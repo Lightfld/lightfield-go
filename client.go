@@ -75,9 +75,9 @@ type Client struct {
 	// Read responses are visibility-aware and may be redacted based on the caller.
 	Message MessageService
 	// Channels represent chat channels synced from connected providers (Slack,
-	// Microsoft Teams, LinkedIn) in Lightfield. Read responses are visibility-aware:
-	// callers only see channels they have access to. `$includeInCrm` can be updated
-	// only by the channel owner.
+	// Microsoft Teams, Webex, LinkedIn) in Lightfield. Read responses are
+	// visibility-aware: callers only see channels they have access to. `$includeInCrm`
+	// can be updated only by the channel owner.
 	Channel ChannelService
 	// Enrichment fills in missing information on a record from Lightfield's data
 	// providers.
@@ -98,14 +98,20 @@ type Client struct {
 	// Senders are the email mailboxes and LinkedIn accounts sequences send from.
 	// Creating, connecting and archiving a sender happen in the Lightfield app.
 	Sender SenderService
-	// > [!WARNING] The Automations API is in beta and isn't available to every
-	// > workspace yet. Endpoints, parameters, and response schemas may change,
-	// > including breaking changes.
+	// > [!WARNING] The Automations API is in Preview. Endpoints, parameters, and
+	// > response schemas may change, including breaking changes, as we incorporate
+	// > feedback.
 	//
 	// Automations run their steps whenever one of their triggers fires. An automation
 	// created or updated through the API goes live immediately; pause it to stop new
 	// runs.
 	Automation AutomationService
+	// Rules the workspace sets on itself. The config lock decides which access (the
+	// app, agents, API keys) may change the workspace’s configuration. Agent and API
+	// role limits can narrow root access, an area, or an agent channel. Reading needs
+	// a workspace owner or admin; changing the policy needs the workspace owner’s API
+	// key.
+	WorkspacePolicy WorkspacePolicyService
 }
 
 // DefaultClientOptions read from the environment (LIGHTFIELD_BASE_URL). This
@@ -155,6 +161,7 @@ func NewClient(opts ...option.RequestOption) (r Client) {
 	r.Sequence = NewSequenceService(opts...)
 	r.Sender = NewSenderService(opts...)
 	r.Automation = NewAutomationService(opts...)
+	r.WorkspacePolicy = NewWorkspacePolicyService(opts...)
 
 	return
 }

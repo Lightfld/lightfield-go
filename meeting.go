@@ -1009,6 +1009,10 @@ type MeetingDefinitionsResponseRelationshipDefinition struct {
 	// relationship key with `:asSource` or `:asDestination`; writes continue to use
 	// the bare key.
 	Directions MeetingDefinitionsResponseRelationshipDefinitionDirections `json:"directions"`
+	// Whether synced emails and meetings of the linked contacts, or of the linked
+	// accounts' contacts, also show on the custom object's records. Present only on a
+	// relationship between a custom object type and `$contact` or `$account`.
+	ForwardSyncedActivity bool `json:"forwardSyncedActivity"`
 	// Key of the relationship group this relationship belongs to, as listed under
 	// `relationshipGroupDefinitions`. Absent when the relationship is not in a group.
 	GroupKey string `json:"groupKey"`
@@ -1016,18 +1020,19 @@ type MeetingDefinitionsResponseRelationshipDefinition struct {
 	Inverse MeetingDefinitionsResponseRelationshipDefinitionInverse `json:"inverse"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Archived    respjson.Field
-		ArchivedAt  respjson.Field
-		Cardinality respjson.Field
-		Description respjson.Field
-		Label       respjson.Field
-		ObjectType  respjson.Field
-		ID          respjson.Field
-		Directions  respjson.Field
-		GroupKey    respjson.Field
-		Inverse     respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
+		Archived              respjson.Field
+		ArchivedAt            respjson.Field
+		Cardinality           respjson.Field
+		Description           respjson.Field
+		Label                 respjson.Field
+		ObjectType            respjson.Field
+		ID                    respjson.Field
+		Directions            respjson.Field
+		ForwardSyncedActivity respjson.Field
+		GroupKey              respjson.Field
+		Inverse               respjson.Field
+		ExtraFields           map[string]respjson.Field
+		raw                   string
 	} `json:"-"`
 }
 

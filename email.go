@@ -83,9 +83,10 @@ func (r *EmailService) List(ctx context.Context, query EmailListParams, opts ...
 	return res, err
 }
 
-// Moves an email logged through `POST /v1/emails/log` to the trash. Synced emails
-// cannot be deleted here. Only participants on the email and workspace owners may
-// delete it.
+// Moves an email to the trash, whether it was synced from a connected mailbox or
+// logged through `POST /v1/emails/log`. A trashed synced email stays in the trash
+// when its mailbox syncs again. Only participants on the email and workspace
+// owners may delete it.
 //
 // **[Required scope](/using-the-api/scopes/):** `emails:delete`
 //
@@ -148,9 +149,9 @@ func (r *EmailService) Log(ctx context.Context, body EmailLogParams, opts ...opt
 	return res, err
 }
 
-// Restores a trashed email that was logged through `POST /v1/emails/log`, bringing
-// it back to active. Synced emails cannot be restored here. Calling restore on an
-// email that is not trashed is a no-op and returns the existing record.
+// Restores a trashed email, synced or logged, bringing it back to active. Only
+// participants on the email and workspace owners may restore it. Calling restore
+// on an email that is not trashed is a no-op and returns the existing record.
 //
 // **[Required scope](/using-the-api/scopes/):** `emails:restore`
 //
@@ -191,8 +192,13 @@ type EmailDeleteResponse struct {
 	AccessLevel EmailDeleteResponseAccessLevel `json:"accessLevel" api:"required"`
 	// ISO 8601 timestamp of when the entity was created.
 	CreatedAt string `json:"createdAt" api:"required"`
-	// Map of field names to their typed values. System fields are prefixed with `$`
-	// (e.g. `$name`, `$email`); custom attributes use their bare slug.
+	// Field map for this email. Where the workspace's email setting withholds an
+	// email's people from a caller below full access, `$to`, `$cc` and `$bcc` are
+	// empty, `$from` keeps only senders who are workspace members, and two fields
+	// appear that are otherwise absent: `$toRecipientCount`, the number of people on
+	// the To line, and `$senderWithheld`, true when at least one sender was left out
+	// of `$from` (which may still list a teammate). The email's `relationships` then
+	// hold no `$contact`, and `$member` only the senders kept in `$from`.
 	Fields map[string]EmailDeleteResponseField `json:"fields" api:"required"`
 	// URL to view the entity in the Lightfield web app, or null.
 	HTTPLink string `json:"httpLink" api:"required"`
@@ -891,8 +897,13 @@ type EmailLogResponse struct {
 	AccessLevel EmailLogResponseAccessLevel `json:"accessLevel" api:"required"`
 	// ISO 8601 timestamp of when the entity was created.
 	CreatedAt string `json:"createdAt" api:"required"`
-	// Map of field names to their typed values. System fields are prefixed with `$`
-	// (e.g. `$name`, `$email`); custom attributes use their bare slug.
+	// Field map for this email. Where the workspace's email setting withholds an
+	// email's people from a caller below full access, `$to`, `$cc` and `$bcc` are
+	// empty, `$from` keeps only senders who are workspace members, and two fields
+	// appear that are otherwise absent: `$toRecipientCount`, the number of people on
+	// the To line, and `$senderWithheld`, true when at least one sender was left out
+	// of `$from` (which may still list a teammate). The email's `relationships` then
+	// hold no `$contact`, and `$member` only the senders kept in `$from`.
 	Fields map[string]EmailLogResponseField `json:"fields" api:"required"`
 	// URL to view the entity in the Lightfield web app, or null.
 	HTTPLink string `json:"httpLink" api:"required"`
@@ -1228,8 +1239,13 @@ type EmailRestoreResponse struct {
 	AccessLevel EmailRestoreResponseAccessLevel `json:"accessLevel" api:"required"`
 	// ISO 8601 timestamp of when the entity was created.
 	CreatedAt string `json:"createdAt" api:"required"`
-	// Map of field names to their typed values. System fields are prefixed with `$`
-	// (e.g. `$name`, `$email`); custom attributes use their bare slug.
+	// Field map for this email. Where the workspace's email setting withholds an
+	// email's people from a caller below full access, `$to`, `$cc` and `$bcc` are
+	// empty, `$from` keeps only senders who are workspace members, and two fields
+	// appear that are otherwise absent: `$toRecipientCount`, the number of people on
+	// the To line, and `$senderWithheld`, true when at least one sender was left out
+	// of `$from` (which may still list a teammate). The email's `relationships` then
+	// hold no `$contact`, and `$member` only the senders kept in `$from`.
 	Fields map[string]EmailRestoreResponseField `json:"fields" api:"required"`
 	// URL to view the entity in the Lightfield web app, or null.
 	HTTPLink string `json:"httpLink" api:"required"`
@@ -1566,8 +1582,13 @@ type EmailRetrieveResponse struct {
 	AccessLevel EmailRetrieveResponseAccessLevel `json:"accessLevel" api:"required"`
 	// ISO 8601 timestamp of when the entity was created.
 	CreatedAt string `json:"createdAt" api:"required"`
-	// Map of field names to their typed values. System fields are prefixed with `$`
-	// (e.g. `$name`, `$email`); custom attributes use their bare slug.
+	// Field map for this email. Where the workspace's email setting withholds an
+	// email's people from a caller below full access, `$to`, `$cc` and `$bcc` are
+	// empty, `$from` keeps only senders who are workspace members, and two fields
+	// appear that are otherwise absent: `$toRecipientCount`, the number of people on
+	// the To line, and `$senderWithheld`, true when at least one sender was left out
+	// of `$from` (which may still list a teammate). The email's `relationships` then
+	// hold no `$contact`, and `$member` only the senders kept in `$from`.
 	Fields map[string]EmailRetrieveResponseField `json:"fields" api:"required"`
 	// URL to view the entity in the Lightfield web app, or null.
 	HTTPLink string `json:"httpLink" api:"required"`
@@ -1961,9 +1982,9 @@ type EmailDraftParams struct {
 	Subject param.Opt[string] `json:"subject,omitzero"`
 	// Optional list of file IDs (uploaded via the Files API) to attach to the draft.
 	// Maximum 5 attachments per draft. Gmail: up to 20 MB combined raw attachment
-	// size. Outlook: up to 3 MB per attachment. Uploads with purpose email_attachment
-	// accept up to 20 MB per file; sender-specific limits apply when sending or
-	// creating a draft.
+	// size. Outlook: up to 3 MB per attachment, or 20 MB combined where larger Outlook
+	// attachments are enabled. Uploads with purpose email_attachment accept up to 20
+	// MB per file; sender-specific limits apply when sending or creating a draft.
 	Attachments []string `json:"attachments,omitzero"`
 	// Bcc recipients (same shape as `to`).
 	Bcc []string `json:"bcc,omitzero"`
@@ -2138,9 +2159,9 @@ type EmailSendParams struct {
 	To []string `json:"to,omitzero" api:"required"`
 	// Optional list of file IDs (uploaded via the Files API) to attach to the email.
 	// Maximum 5 attachments per email. Gmail: up to 20 MB combined raw attachment
-	// size. Outlook: up to 3 MB per attachment. Uploads with purpose email_attachment
-	// accept up to 20 MB per file; sender-specific limits apply when sending or
-	// creating a draft.
+	// size. Outlook: up to 3 MB per attachment, or 20 MB combined where larger Outlook
+	// attachments are enabled. Uploads with purpose email_attachment accept up to 20
+	// MB per file; sender-specific limits apply when sending or creating a draft.
 	Attachments []string `json:"attachments,omitzero"`
 	// Bcc recipients (same shape as `to`).
 	Bcc []string `json:"bcc,omitzero"`

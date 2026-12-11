@@ -205,9 +205,9 @@ func (r *FileService) NewFromStorage(ctx context.Context, body FileNewFromStorag
 // has turned off downloading, and a Google type that cannot be exported, return
 // `409` with code `file_not_downloadable`. A caller who has not connected that
 // storage returns `409` with code `drive_not_connected`. A file over 50 MB returns
-// `400` with code `file_too_large`. A storage failure returns `502` with code
-// `drive_download_provider_unavailable`. Anyone who is not a user, including a
-// workspace API key, receives not-found.
+// `400` with code `file_too_large`. A Drive provider failure returns `502` with
+// code `drive_download_provider_unavailable`. Anyone who is not a user, including
+// a workspace API key, receives not-found.
 //
 // Synced email attachments are fetched from the mail provider on first download.
 // If the provider fails, the call returns `502` with code
@@ -215,6 +215,8 @@ func (r *FileService) NewFromStorage(ctx context.Context, body FileNewFromStorag
 // attachment: some attachments fail on every request. After repeated provider
 // failures for one attachment, Lightfield stops asking the provider for it for up
 // to an hour and returns the same error immediately.
+//
+// A file storage timeout returns `503` with error type `service_unavailable`.
 //
 // **[Required scope](/using-the-api/scopes/):** `files:read`
 //

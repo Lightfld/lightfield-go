@@ -21,9 +21,9 @@ import (
 	"github.com/Lightfld/lightfield-go/shared"
 )
 
-// > [!WARNING] The Automations API is in beta and isn't available to every
-// > workspace yet. Endpoints, parameters, and response schemas may change,
-// > including breaking changes.
+// > [!WARNING] The Automations API is in Preview. Endpoints, parameters, and
+// > response schemas may change, including breaking changes, as we incorporate
+// > feedback.
 //
 // Automations run their steps whenever one of their triggers fires. An automation
 // created or updated through the API goes live immediately; pause it to stop new
@@ -48,9 +48,8 @@ func NewAutomationService(opts ...option.RequestOption) (r AutomationService) {
 	return
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Creates an automation and makes it live at once: its triggers start runs as soon
 // as the request returns. The permissions on its steps are granted by this
@@ -70,9 +69,8 @@ func (r *AutomationService) New(ctx context.Context, body AutomationNewParams, o
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Retrieves an automation’s live version, including relationship watches and their
 // resolved directions. Inputs, skills and files set in the app are not part of the
@@ -94,9 +92,8 @@ func (r *AutomationService) Get(ctx context.Context, id string, opts ...option.R
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Replaces the fields sent and leaves the rest as they are, then makes the result
 // the live version. Each field is replaced whole: sending `steps` replaces every
@@ -123,9 +120,8 @@ func (r *AutomationService) Update(ctx context.Context, id string, body Automati
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Returns a preview of each of the workspace’s live automations, newest first: its
 // name, status, trigger types, step count and when it last ran and last failed.
@@ -144,9 +140,8 @@ func (r *AutomationService) List(ctx context.Context, query AutomationListParams
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Deletes an automation, turns off its triggers and dismisses the runs it has
 // waiting for review. This cannot be undone; deleting it again returns 404.
@@ -167,9 +162,8 @@ func (r *AutomationService) Delete(ctx context.Context, id string, body Automati
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Stops an automation from starting runs. A paused automation is returned
 // unchanged.
@@ -190,9 +184,8 @@ func (r *AutomationService) Pause(ctx context.Context, id string, body Automatio
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Lets a paused automation start runs again. An active automation is returned
 // unchanged.
@@ -1736,7 +1729,8 @@ func (r *AutomationCreateResponseTriggerScheduledTrigger) UnmarshalJSON(data []b
 }
 
 type AutomationCreateResponseTriggerScheduledTriggerSchedule struct {
-	// 5-field cron expression, for example `0 9 * * 1-5`.
+	// Cron expression: 5 fields, 6 with a leading seconds field, or a macro such as
+	// `@daily`. For example `0 9 * * 1-5`.
 	Cron string `json:"cron" api:"required"`
 	// IANA timezone the cron is evaluated in.
 	Timezone string `json:"timezone" api:"required"`
@@ -3468,7 +3462,8 @@ func (r *AutomationPauseResponseTriggerScheduledTrigger) UnmarshalJSON(data []by
 }
 
 type AutomationPauseResponseTriggerScheduledTriggerSchedule struct {
-	// 5-field cron expression, for example `0 9 * * 1-5`.
+	// Cron expression: 5 fields, 6 with a leading seconds field, or a macro such as
+	// `@daily`. For example `0 9 * * 1-5`.
 	Cron string `json:"cron" api:"required"`
 	// IANA timezone the cron is evaluated in.
 	Timezone string `json:"timezone" api:"required"`
@@ -5093,7 +5088,8 @@ func (r *AutomationResumeResponseTriggerScheduledTrigger) UnmarshalJSON(data []b
 }
 
 type AutomationResumeResponseTriggerScheduledTriggerSchedule struct {
-	// 5-field cron expression, for example `0 9 * * 1-5`.
+	// Cron expression: 5 fields, 6 with a leading seconds field, or a macro such as
+	// `@daily`. For example `0 9 * * 1-5`.
 	Cron string `json:"cron" api:"required"`
 	// IANA timezone the cron is evaluated in.
 	Timezone string `json:"timezone" api:"required"`
@@ -6719,7 +6715,8 @@ func (r *AutomationRetrieveResponseTriggerScheduledTrigger) UnmarshalJSON(data [
 }
 
 type AutomationRetrieveResponseTriggerScheduledTriggerSchedule struct {
-	// 5-field cron expression, for example `0 9 * * 1-5`.
+	// Cron expression: 5 fields, 6 with a leading seconds field, or a macro such as
+	// `@daily`. For example `0 9 * * 1-5`.
 	Cron string `json:"cron" api:"required"`
 	// IANA timezone the cron is evaluated in.
 	Timezone string `json:"timezone" api:"required"`
@@ -8346,7 +8343,8 @@ func (r *AutomationUpdateResponseTriggerScheduledTrigger) UnmarshalJSON(data []b
 }
 
 type AutomationUpdateResponseTriggerScheduledTriggerSchedule struct {
-	// 5-field cron expression, for example `0 9 * * 1-5`.
+	// Cron expression: 5 fields, 6 with a leading seconds field, or a macro such as
+	// `@daily`. For example `0 9 * * 1-5`.
 	Cron string `json:"cron" api:"required"`
 	// IANA timezone the cron is evaluated in.
 	Timezone string `json:"timezone" api:"required"`
@@ -9161,7 +9159,8 @@ func init() {
 
 // The properties Cron, Timezone are required.
 type AutomationNewParamsTriggerScheduledTriggerSchedule struct {
-	// 5-field cron expression, for example `0 9 * * 1-5`.
+	// Cron expression: 5 fields, 6 with a leading seconds field, or a macro such as
+	// `@daily`. For example `0 9 * * 1-5`.
 	Cron string `json:"cron" api:"required"`
 	// IANA timezone the cron is evaluated in.
 	Timezone string `json:"timezone" api:"required"`
@@ -10141,7 +10140,8 @@ func init() {
 
 // The properties Cron, Timezone are required.
 type AutomationUpdateParamsTriggerScheduledTriggerSchedule struct {
-	// 5-field cron expression, for example `0 9 * * 1-5`.
+	// Cron expression: 5 fields, 6 with a leading seconds field, or a macro such as
+	// `@daily`. For example `0 9 * * 1-5`.
 	Cron string `json:"cron" api:"required"`
 	// IANA timezone the cron is evaluated in.
 	Timezone string `json:"timezone" api:"required"`

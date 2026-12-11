@@ -162,9 +162,8 @@ func (r *AccountService) Delete(ctx context.Context, id string, body AccountDele
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Creates a pipeline on the object type. Each stage receives a UUIDv4 unless the
 // caller supplies its ID.
@@ -172,9 +171,10 @@ func (r *AccountService) Delete(ctx context.Context, id string, body AccountDele
 // A name, slug or stage ID that another pipeline on the object type has is refused
 // with 409 and a `code` of `crm.pipeline.name_taken`, `crm.pipeline.slug_taken` or
 // `crm.pipeline.stage_id_taken`. Stage IDs on an object type must also be distinct
-// after ignoring case, hyphens, and underscores. A new collision returns 409
-// `crm.pipeline.stage_id_taken`. A stage ID that newly conflicts with another
-// stage’s label, in either its stored or published spelling, is refused with 409
+// after ignoring case, hyphens, and underscores. A new collision with an existing
+// stage returns 409 `crm.pipeline.stage_id_taken`; one between two new stages in
+// the request returns 422. A stage ID that newly conflicts with another stage’s
+// label, in either its stored or published spelling, is refused with 409
 // `crm.pipeline.stage_id_taken`. A name or stage ID can be taken once the other
 // pipeline gives it up, so the request can be sent again then. A workspace without
 // multiple pipelines is refused with 403 `crm.pipeline.configuration_disabled`.
@@ -208,9 +208,8 @@ func (r *AccountService) Definitions(ctx context.Context, query AccountDefinitio
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Deletes the pipeline and its stages, clearing the stage of every record in one.
 // Automations and saved filters that reference it are left as they are. With
@@ -281,9 +280,8 @@ func (r *AccountService) Restore(ctx context.Context, id string, body AccountRes
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Requires a workspace owner or admin. Creates, changes, archives and restores
 // definitions, keyed the way `GET` returns them. A key that names no definition
@@ -319,24 +317,24 @@ func (r *AccountService) UpdateDefinitions(ctx context.Context, body AccountUpda
 	return res, err
 }
 
-// > [!WARNING] This endpoint is in beta and isn't available to every workspace
-// > yet. Its parameters and response schemas may change, including breaking
-// > changes.
+// > [!WARNING] This endpoint is in Preview. Its parameters and response schemas
+// > may change, including breaking changes, as we incorporate feedback.
 //
 // Changes only the properties sent. A stage entry without an ID creates a new
 // stage on each request. Use the returned IDs on subsequent updates to keep those
 // stages and their record assignments. If the list omits an existing stage, the
-// update returns 409 and lists the stages it would delete. Repeat with
-// `force=true` to confirm. With `dryRun=true`, runs every check and returns
-// `{ affectedRecordCount }`, the records whose stage the update would clear,
-// without changing anything.
+// update returns 409 `crm.pipeline.stage_removal_unconfirmed` and lists the stages
+// it would delete. Repeat with `force=true` to confirm. With `dryRun=true`, runs
+// every check and returns `{ affectedRecordCount }`, the records whose stage the
+// update would clear, without changing anything. A dry run needs no `force`.
 //
 // A name, slug or stage ID that another pipeline on the object type has is refused
 // with 409 and a `code` of `crm.pipeline.name_taken`, `crm.pipeline.slug_taken` or
 // `crm.pipeline.stage_id_taken`. Stage IDs on an object type must also be distinct
-// after ignoring case, hyphens, and underscores. A new collision returns 409
-// `crm.pipeline.stage_id_taken`. A stage ID that newly conflicts with another
-// stage’s label, in either its stored or published spelling, is refused with 409
+// after ignoring case, hyphens, and underscores. A new collision with an existing
+// stage returns 409 `crm.pipeline.stage_id_taken`; one between two new stages in
+// the request returns 422. A stage ID that newly conflicts with another stage’s
+// label, in either its stored or published spelling, is refused with 409
 // `crm.pipeline.stage_id_taken`. A name or stage ID can be taken once the other
 // pipeline gives it up, so the request can be sent again then. A workspace without
 // multiple pipelines is refused with 403 `crm.pipeline.configuration_disabled`.
@@ -992,6 +990,10 @@ type AccountDefinitionsResponseRelationshipDefinition struct {
 	// relationship key with `:asSource` or `:asDestination`; writes continue to use
 	// the bare key.
 	Directions AccountDefinitionsResponseRelationshipDefinitionDirections `json:"directions"`
+	// Whether synced emails and meetings of the linked contacts, or of the linked
+	// accounts' contacts, also show on the custom object's records. Present only on a
+	// relationship between a custom object type and `$contact` or `$account`.
+	ForwardSyncedActivity bool `json:"forwardSyncedActivity"`
 	// Key of the relationship group this relationship belongs to, as listed under
 	// `relationshipGroupDefinitions`. Absent when the relationship is not in a group.
 	GroupKey string `json:"groupKey"`
@@ -999,18 +1001,19 @@ type AccountDefinitionsResponseRelationshipDefinition struct {
 	Inverse AccountDefinitionsResponseRelationshipDefinitionInverse `json:"inverse"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Archived    respjson.Field
-		ArchivedAt  respjson.Field
-		Cardinality respjson.Field
-		Description respjson.Field
-		Label       respjson.Field
-		ObjectType  respjson.Field
-		ID          respjson.Field
-		Directions  respjson.Field
-		GroupKey    respjson.Field
-		Inverse     respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
+		Archived              respjson.Field
+		ArchivedAt            respjson.Field
+		Cardinality           respjson.Field
+		Description           respjson.Field
+		Label                 respjson.Field
+		ObjectType            respjson.Field
+		ID                    respjson.Field
+		Directions            respjson.Field
+		ForwardSyncedActivity respjson.Field
+		GroupKey              respjson.Field
+		Inverse               respjson.Field
+		ExtraFields           map[string]respjson.Field
+		raw                   string
 	} `json:"-"`
 }
 
@@ -1573,6 +1576,10 @@ func (r *AccountFieldHistoryResponse) UnmarshalJSON(data []byte) error {
 
 // A single recorded version of a field value.
 type AccountFieldHistoryResponseData struct {
+	// Who chose this value, or null when unknown, as for values recorded before actors
+	// were. For staff and API keys, `principalId` is null and `id` names only the kind
+	// and delegation; the audit log has the full actor.
+	Actor AccountFieldHistoryResponseDataActor `json:"actor" api:"required"`
 	// Human-readable rendering of the value (e.g. a select option label), suitable for
 	// display.
 	DisplayValue string `json:"displayValue" api:"required"`
@@ -1591,6 +1598,7 @@ type AccountFieldHistoryResponseData struct {
 	ValueType string `json:"valueType" api:"required"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
+		Actor        respjson.Field
 		DisplayValue respjson.Field
 		IsCreate     respjson.Field
 		RecordedAt   respjson.Field
@@ -1604,6 +1612,62 @@ type AccountFieldHistoryResponseData struct {
 // Returns the unmodified JSON received from the API
 func (r AccountFieldHistoryResponseData) RawJSON() string { return r.JSON.raw }
 func (r *AccountFieldHistoryResponseData) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Who chose this value, or null when unknown, as for values recorded before actors
+// were. For staff and API keys, `principalId` is null and `id` names only the kind
+// and delegation; the audit log has the full actor.
+type AccountFieldHistoryResponseDataActor struct {
+	// Stable identifier of who made the change.
+	ID string `json:"id" api:"required"`
+	// The member whose authority was used, or null.
+	Delegation AccountFieldHistoryResponseDataActorDelegation `json:"delegation" api:"required"`
+	// What made the change: `user`, `staff`, `agent`, `app`, `apiKey`, `automation`,
+	// `system` or `unverified`.
+	Kind string `json:"kind" api:"required"`
+	// Who acted, within `kind`: a user (`usr_`) or automation (`aut_`) id, or an app
+	// id; for an agent, its name such as `chat`; for the system, the reason such as
+	// `EMAIL_SYNC`. Null when unverified, and for staff and API keys.
+	PrincipalID string `json:"principalId" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Delegation  respjson.Field
+		Kind        respjson.Field
+		PrincipalID respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AccountFieldHistoryResponseDataActor) RawJSON() string { return r.JSON.raw }
+func (r *AccountFieldHistoryResponseDataActor) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The member whose authority was used, or null.
+type AccountFieldHistoryResponseDataActorDelegation struct {
+	// `for` when an agent, app, API key or automation acted for the member; `as` when
+	// someone impersonated them.
+	//
+	// Any of "for", "as".
+	Mode string `json:"mode" api:"required"`
+	// The member's user id, prefixed `usr_`.
+	UserID string `json:"userId" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Mode        respjson.Field
+		UserID      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AccountFieldHistoryResponseDataActorDelegation) RawJSON() string { return r.JSON.raw }
+func (r *AccountFieldHistoryResponseDataActorDelegation) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -3066,6 +3130,10 @@ type AccountUpdateDefinitionsResponseRelationshipDefinition struct {
 	// relationship key with `:asSource` or `:asDestination`; writes continue to use
 	// the bare key.
 	Directions AccountUpdateDefinitionsResponseRelationshipDefinitionDirections `json:"directions"`
+	// Whether synced emails and meetings of the linked contacts, or of the linked
+	// accounts' contacts, also show on the custom object's records. Present only on a
+	// relationship between a custom object type and `$contact` or `$account`.
+	ForwardSyncedActivity bool `json:"forwardSyncedActivity"`
 	// Key of the relationship group this relationship belongs to, as listed under
 	// `relationshipGroupDefinitions`. Absent when the relationship is not in a group.
 	GroupKey string `json:"groupKey"`
@@ -3073,18 +3141,19 @@ type AccountUpdateDefinitionsResponseRelationshipDefinition struct {
 	Inverse AccountUpdateDefinitionsResponseRelationshipDefinitionInverse `json:"inverse"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Archived    respjson.Field
-		ArchivedAt  respjson.Field
-		Cardinality respjson.Field
-		Description respjson.Field
-		Label       respjson.Field
-		ObjectType  respjson.Field
-		ID          respjson.Field
-		Directions  respjson.Field
-		GroupKey    respjson.Field
-		Inverse     respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
+		Archived              respjson.Field
+		ArchivedAt            respjson.Field
+		Cardinality           respjson.Field
+		Description           respjson.Field
+		Label                 respjson.Field
+		ObjectType            respjson.Field
+		ID                    respjson.Field
+		Directions            respjson.Field
+		ForwardSyncedActivity respjson.Field
+		GroupKey              respjson.Field
+		Inverse               respjson.Field
+		ExtraFields           map[string]respjson.Field
+		raw                   string
 	} `json:"-"`
 }
 
@@ -3775,10 +3844,10 @@ type AccountNewParams struct {
 	// <u>[Pipelines and stages](/using-the-api/fields-and-relationships/#pipelines-and-stages)</u>
 	// for write rules.
 	Fields map[string]AccountNewParamsFieldUnion `json:"fields,omitzero" api:"required"`
-	// Skip background data enrichment for this account creation. The account summary
-	// and how-they-make-money field are still generated. Defaults to false. Enrichment
-	// is a metered event, so when bulk-loading 50 or more records that do not require
-	// additional enrichment, we recommend `true`.
+	// Skip background data enrichment and the AI account summary generated at
+	// creation. Linking contacts to the account still refreshes its summary. Defaults
+	// to false. Enrichment is a metered event, so when bulk-loading 50 or more records
+	// that do not require additional enrichment, we recommend `true`.
 	SkipEnrichment param.Opt[bool] `json:"skipEnrichment,omitzero"`
 	// Relationships to set on the new account. System relationships use a `$` prefix
 	// (e.g. `$owner`, `$contact`); custom relationships use their bare slug. Each
@@ -4463,6 +4532,11 @@ type AccountUpdateDefinitionsParamsRelationshipDefinition struct {
 	GroupKey param.Opt[string] `json:"groupKey,omitzero"`
 	// Whether the relationship definition is archived.
 	Archived param.Opt[bool] `json:"archived,omitzero"`
+	// Whether synced emails and meetings of the linked contacts, or of the linked
+	// accounts' contacts, also show on the custom object's records. Only for a
+	// relationship between a custom object type and `$contact` or `$account`; leaving
+	// it out keeps the current setting, which is off for a new relationship.
+	ForwardSyncedActivity param.Opt[bool] `json:"forwardSyncedActivity,omitzero"`
 	// Human-readable display name of the relationship, as it reads from this object
 	// type.
 	Label param.Opt[string] `json:"label,omitzero"`
@@ -4597,7 +4671,8 @@ type AccountUpdatePipelineParams struct {
 	// Check the request and count the records it would clear, without changing
 	// anything. Defaults to false.
 	DryRun param.Opt[bool] `query:"dryRun,omitzero" json:"-"`
-	// Confirm deletion of existing stages omitted from the stage list.
+	// Confirm deletion of existing stages omitted from the stage list. Not needed with
+	// `dryRun=true`.
 	Force param.Opt[bool] `query:"force,omitzero" json:"-"`
 	// Whether stages carry a forecast. Turning it off clears every stage forecast.
 	ForecastEnabled param.Opt[bool]   `json:"forecastEnabled,omitzero"`

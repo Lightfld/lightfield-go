@@ -501,9 +501,15 @@ func (r *SequenceService) UpdateDraft(ctx context.Context, id string, body Seque
 // sequence accepts enrollments and sends to them once it is activated; sending
 // starts asynchronously.
 //
+// New enrollments send as the member the API key belongs to unless `sendAs` names
+// another member or `ANY` sender. A contact hears from one person on every
+// channel, so that person needs a healthy sender on the sequence for each channel
+// its steps use.
+//
 // Returns 400 `sequence_not_published` for a sequence that has never been
-// published, and 400 `invalid_configuration` with `invalidContacts` naming each
-// contact that cannot be enrolled and why. See
+// published, 400 `no_selectable_sender` when no one `sendAs` allows can send on
+// every channel, and 400 `invalid_configuration` with `invalidContacts` naming
+// each contact that cannot be enrolled and why. See
 // <u>[Sequence errors](/using-the-api/errors/#sequence-errors)</u>.
 //
 // **[Required scope](/using-the-api/scopes/):** `sequences:update`
@@ -9886,6 +9892,9 @@ type SequenceUpdateEnrollmentsParams struct {
 	Add []string `json:"add,omitzero"`
 	// Contact IDs to unenroll. Cancels open enrollments and preserves their history.
 	Remove []string `json:"remove,omitzero"`
+	// Who the contacts in `add` hear from on every channel. Omit to send as the member
+	// the API key belongs to. Contacts already enrolled keep their sender.
+	SendAs SequenceUpdateEnrollmentsParamsSendAsUnion `json:"sendAs,omitzero"`
 	paramObj
 }
 
@@ -9895,4 +9904,68 @@ func (r SequenceUpdateEnrollmentsParams) MarshalJSON() (data []byte, err error) 
 }
 func (r *SequenceUpdateEnrollmentsParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type SequenceUpdateEnrollmentsParamsSendAsUnion struct {
+	OfSequenceUpdateEnrollmentssSendAsObject *SequenceUpdateEnrollmentsParamsSendAsObject `json:",omitzero,inline"`
+	OfSequenceUpdateEnrollmentssSendAsType   *SequenceUpdateEnrollmentsParamsSendAsType   `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u SequenceUpdateEnrollmentsParamsSendAsUnion) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfSequenceUpdateEnrollmentssSendAsObject, u.OfSequenceUpdateEnrollmentssSendAsType)
+}
+func (u *SequenceUpdateEnrollmentsParamsSendAsUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+// The properties MemberID, Type are required.
+type SequenceUpdateEnrollmentsParamsSendAsObject struct {
+	// Active member to send as. They need a healthy sender on the sequence for every
+	// channel its steps use.
+	MemberID string `json:"memberId" api:"required"`
+	// Any of "MEMBER".
+	Type string `json:"type,omitzero" api:"required"`
+	paramObj
+}
+
+func (r SequenceUpdateEnrollmentsParamsSendAsObject) MarshalJSON() (data []byte, err error) {
+	type shadow SequenceUpdateEnrollmentsParamsSendAsObject
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *SequenceUpdateEnrollmentsParamsSendAsObject) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[SequenceUpdateEnrollmentsParamsSendAsObject](
+		"type", "MEMBER",
+	)
+}
+
+// Rotates across the sequence’s senders. Someone on the sequence needs a healthy
+// sender for every channel its steps use.
+//
+// The property Type is required.
+type SequenceUpdateEnrollmentsParamsSendAsType struct {
+	// Any of "ANY".
+	Type string `json:"type,omitzero" api:"required"`
+	paramObj
+}
+
+func (r SequenceUpdateEnrollmentsParamsSendAsType) MarshalJSON() (data []byte, err error) {
+	type shadow SequenceUpdateEnrollmentsParamsSendAsType
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *SequenceUpdateEnrollmentsParamsSendAsType) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[SequenceUpdateEnrollmentsParamsSendAsType](
+		"type", "ANY",
+	)
 }

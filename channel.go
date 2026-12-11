@@ -20,9 +20,9 @@ import (
 )
 
 // Channels represent chat channels synced from connected providers (Slack,
-// Microsoft Teams, LinkedIn) in Lightfield. Read responses are visibility-aware:
-// callers only see channels they have access to. `$includeInCrm` can be updated
-// only by the channel owner.
+// Microsoft Teams, Webex, LinkedIn) in Lightfield. Read responses are
+// visibility-aware: callers only see channels they have access to. `$includeInCrm`
+// can be updated only by the channel owner.
 //
 // ChannelService contains methods and other services that help with interacting
 // with the Lightfield API.

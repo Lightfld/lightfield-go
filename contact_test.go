@@ -190,7 +190,7 @@ func TestContactNewPipelineWithOptionalParams(t *testing.T) {
 			Category:           "ACTIVE",
 			Color:              "RED",
 			Icon:               "BACKLOG",
-			Label:              "label",
+			Label:              "x",
 			ID:                 githubcomlightfldlightfieldgo.String("id"),
 			Description:        githubcomlightfldlightfieldgo.String("description"),
 			ForecastPercentage: githubcomlightfldlightfieldgo.Float(0),
@@ -356,10 +356,11 @@ func TestContactUpdateDefinitionsWithOptionalParams(t *testing.T) {
 		},
 		RelationshipDefinitions: map[string]githubcomlightfldlightfieldgo.ContactUpdateDefinitionsParamsRelationshipDefinition{
 			"foo": {
-				Archived:    githubcomlightfldlightfieldgo.Bool(true),
-				Cardinality: "HAS_ONE",
-				Description: githubcomlightfldlightfieldgo.String("description"),
-				GroupKey:    githubcomlightfldlightfieldgo.String("groupKey"),
+				Archived:              githubcomlightfldlightfieldgo.Bool(true),
+				Cardinality:           "HAS_ONE",
+				Description:           githubcomlightfldlightfieldgo.String("description"),
+				ForwardSyncedActivity: githubcomlightfldlightfieldgo.Bool(true),
+				GroupKey:              githubcomlightfldlightfieldgo.String("groupKey"),
 				Inverse: githubcomlightfldlightfieldgo.ContactUpdateDefinitionsParamsRelationshipDefinitionInverse{
 					Cardinality: "HAS_ONE",
 					Label:       githubcomlightfldlightfieldgo.String("label"),
@@ -426,7 +427,7 @@ func TestContactUpdatePipelineWithOptionalParams(t *testing.T) {
 				Description:        githubcomlightfldlightfieldgo.String("description"),
 				ForecastPercentage: githubcomlightfldlightfieldgo.Float(0),
 				Icon:               "BACKLOG",
-				Label:              githubcomlightfldlightfieldgo.String("label"),
+				Label:              githubcomlightfldlightfieldgo.String("x"),
 			}},
 		},
 	)

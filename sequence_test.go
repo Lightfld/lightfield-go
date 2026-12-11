@@ -565,6 +565,12 @@ func TestSequenceUpdateEnrollmentsWithOptionalParams(t *testing.T) {
 		githubcomlightfldlightfieldgo.SequenceUpdateEnrollmentsParams{
 			Add:    []string{"x"},
 			Remove: []string{"x"},
+			SendAs: githubcomlightfldlightfieldgo.SequenceUpdateEnrollmentsParamsSendAsUnion{
+				OfSequenceUpdateEnrollmentssSendAsObject: &githubcomlightfldlightfieldgo.SequenceUpdateEnrollmentsParamsSendAsObject{
+					MemberID: "x",
+					Type:     "MEMBER",
+				},
+			},
 		},
 	)
 	if err != nil {
