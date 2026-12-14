@@ -16,10 +16,10 @@ import (
 )
 
 // Rules the workspace sets on itself. The config lock decides which access (the
-// app, agents, API keys) may change the workspace’s configuration. Agent and API
-// role limits can narrow root access, an area, or an agent channel. Reading needs
-// a workspace owner or admin; changing the policy needs the workspace owner’s API
-// key.
+// app, agents, API keys) may change the workspace’s configuration. Role limits can
+// be set on root access, an area, or an agent channel; the one on the most
+// specific access that sets a status applies. Reading needs a workspace owner or
+// admin; changing the policy needs the workspace owner’s API key.
 //
 // WorkspacePolicyService contains methods and other services that help with
 // interacting with the Lightfield API.
@@ -78,11 +78,13 @@ func (r *WorkspacePolicyService) Get(ctx context.Context, opts ...option.Request
 // `areas.connections.edit` are stored but not enforced yet. Sending every access
 // `ALLOWED` with no `role` is refused (400), since nothing may open past the
 // default. UI, Agent and API role limits can be `OWNER` or `ADMIN` at root or in
-// an area, including per-agent-channel limits; all applicable limits must pass.
-// Sending what is already set changes nothing and returns an empty `diff`. When
-// two requests arrive at once, the last one wins for each access both send.
-// Returns the policies as GET does, plus `diff`, a JSON Patch (RFC 6902) that
-// turns the old policies into the new ones.
+// an area, including per-agent-channel limits; the limit on the most specific
+// access that sets a status applies (a role set without a status only narrows it),
+// and an access with a status and no role admits every member. Sending what is
+// already set changes nothing and returns an empty `diff`. When two requests
+// arrive at once, the last one wins for each access both send. Returns the
+// policies as GET does, plus `diff`, a JSON Patch (RFC 6902) that turns the old
+// policies into the new ones.
 //
 // Only the workspace owner’s API key can call this: an admin’s key gets 403
 // `workspace_policy.owner_required`, as does a workspace key not created by an
@@ -217,11 +219,15 @@ type WorkspacePolicyRetrieveResponseConfigEditAgent struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Exceptions to `agent.status`, by channel. A channel with no status inherits it.
-	// Its role limit is enforced in addition to the agent and area limits.
+	// A channel that sets a status uses its own role limit, or none, instead of the
+	// agent’s; a role alone only narrows the agent’s.
 	Channels WorkspacePolicyRetrieveResponseConfigEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAgentRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -240,7 +246,8 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgent) UnmarshalJSON(data []by
 }
 
 // Exceptions to `agent.status`, by channel. A channel with no status inherits it.
-// Its role limit is enforced in addition to the agent and area limits.
+// A channel that sets a status uses its own role limit, or none, instead of the
+// agent’s; a role alone only narrows the agent’s.
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyRetrieveResponseConfigEditAgentChannelsAutomation `json:"automation"`
@@ -276,8 +283,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannels) UnmarshalJSON(d
 // Automations.
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -301,8 +311,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsAutomation) Unmar
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -325,8 +338,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsAutomationRole) U
 // The Lightfield agent over iMessage.
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -350,8 +366,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsImessage) Unmarsh
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -374,8 +393,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsImessageRole) Unm
 // Outside AI tools connected over MCP.
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -399,8 +421,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsMcp) UnmarshalJSO
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -423,8 +448,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsMcpRole) Unmarsha
 // The Lightfield agent in Slack.
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -448,8 +476,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsSlack) UnmarshalJ
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -472,8 +503,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsSlackRole) Unmars
 // The Lightfield agent in Telegram.
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -497,8 +531,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsTelegram) Unmarsh
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -521,8 +558,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsTelegramRole) Unm
 // Lightfield chat in the web app.
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -546,8 +586,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsWeb) UnmarshalJSO
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -568,8 +611,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAgentChannelsWebRole) Unmarsha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -596,8 +642,11 @@ type WorkspacePolicyRetrieveResponseConfigEditAPI struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -615,8 +664,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditAPI) UnmarshalJSON(data []byte
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -642,8 +694,11 @@ type WorkspacePolicyRetrieveResponseConfigEditUi struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -661,8 +716,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigEditUi) UnmarshalJSON(data []byte)
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -739,11 +797,11 @@ type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -767,12 +825,16 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEdit) UnmarshalJSO
 // follow root `edit.agent`.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -797,8 +859,9 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgent) Unmarsh
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsAutomation `json:"automation"`
@@ -836,8 +899,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannels)
 // Automations.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -861,8 +927,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsA
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -885,8 +954,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsA
 // The Lightfield agent over iMessage.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -910,8 +982,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsI
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -934,8 +1009,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsI
 // Outside AI tools connected over MCP.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -959,8 +1037,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsM
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -983,8 +1064,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsM
 // The Lightfield agent in Slack.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1008,8 +1092,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsS
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1032,8 +1119,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsS
 // The Lightfield agent in Telegram.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1057,8 +1147,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsT
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1081,8 +1174,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsT
 // Lightfield chat in the web app.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1106,8 +1202,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsW
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1128,8 +1227,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentChannelsW
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1149,16 +1251,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAgentRole) Unm
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1178,8 +1283,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAPI) Unmarshal
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1199,16 +1307,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditAPIRole) Unmar
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1228,8 +1339,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditUi) UnmarshalJ
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasAutomationsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1281,11 +1395,11 @@ type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1309,12 +1423,16 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEdit) Unmars
 // follow root `edit.agent`.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -1339,8 +1457,9 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgent) U
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsAutomation `json:"automation"`
@@ -1378,8 +1497,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 // Automations.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1403,8 +1525,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1427,8 +1552,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 // The Lightfield agent over iMessage.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1452,8 +1580,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1476,8 +1607,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 // Outside AI tools connected over MCP.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1501,8 +1635,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1525,8 +1662,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 // The Lightfield agent in Slack.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1550,8 +1690,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1574,8 +1717,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 // The Lightfield agent in Telegram.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1599,8 +1745,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1623,8 +1772,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 // Lightfield chat in the web app.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -1648,8 +1800,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1670,8 +1825,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentCha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1691,16 +1849,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAgentRol
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1720,8 +1881,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAPI) Unm
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -1741,16 +1905,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditAPIRole)
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -1770,8 +1937,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditUi) Unma
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2082,11 +2252,11 @@ type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -2110,12 +2280,16 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEdit) UnmarshalJSO
 // follow root `edit.agent`.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -2140,8 +2314,9 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgent) Unmarsh
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsAutomation `json:"automation"`
@@ -2179,8 +2354,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannels)
 // Automations.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2204,8 +2382,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsA
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2228,8 +2409,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsA
 // The Lightfield agent over iMessage.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2253,8 +2437,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsI
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2277,8 +2464,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsI
 // Outside AI tools connected over MCP.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2302,8 +2492,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsM
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2326,8 +2519,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsM
 // The Lightfield agent in Slack.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2351,8 +2547,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsS
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2375,8 +2574,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsS
 // The Lightfield agent in Telegram.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2400,8 +2602,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsT
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2424,8 +2629,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsT
 // Lightfield chat in the web app.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2449,8 +2657,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsW
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2471,8 +2682,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentChannelsW
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2492,16 +2706,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAgentRole) Unm
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -2521,8 +2738,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAPI) Unmarshal
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2542,16 +2762,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditAPIRole) Unmar
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -2571,8 +2794,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditUi) UnmarshalJ
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2770,11 +2996,11 @@ type WorkspacePolicyRetrieveResponseConfigAreasDataModelEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyRetrieveResponseConfigAreasDataModelEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -2796,12 +3022,16 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEdit) UnmarshalJSON(
 // follow root `edit.agent`.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -2826,8 +3056,9 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgent) Unmarshal
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsAutomation `json:"automation"`
@@ -2865,8 +3096,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannels) U
 // Automations.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2890,8 +3124,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsAut
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2914,8 +3151,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsAut
 // The Lightfield agent over iMessage.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2939,8 +3179,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsIme
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -2963,8 +3206,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsIme
 // Outside AI tools connected over MCP.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -2988,8 +3234,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsMcp
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3012,8 +3261,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsMcp
 // The Lightfield agent in Slack.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3037,8 +3289,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsSla
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3061,8 +3316,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsSla
 // The Lightfield agent in Telegram.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3086,8 +3344,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsTel
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3110,8 +3371,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsTel
 // Lightfield chat in the web app.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3135,8 +3399,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsWeb
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3157,8 +3424,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentChannelsWeb
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3178,16 +3448,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAgentRole) Unmar
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -3207,8 +3480,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAPI) UnmarshalJS
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3228,16 +3504,19 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditAPIRole) Unmarsh
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyRetrieveResponseConfigAreasDataModelEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -3257,8 +3536,11 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasDataModelEditUi) UnmarshalJSO
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyRetrieveResponseConfigAreasDataModelEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3486,11 +3768,15 @@ type WorkspacePolicyUpdateResponseConfigEditAgent struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Exceptions to `agent.status`, by channel. A channel with no status inherits it.
-	// Its role limit is enforced in addition to the agent and area limits.
+	// A channel that sets a status uses its own role limit, or none, instead of the
+	// agent’s; a role alone only narrows the agent’s.
 	Channels WorkspacePolicyUpdateResponseConfigEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAgentRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -3509,7 +3795,8 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgent) UnmarshalJSON(data []byte
 }
 
 // Exceptions to `agent.status`, by channel. A channel with no status inherits it.
-// Its role limit is enforced in addition to the agent and area limits.
+// A channel that sets a status uses its own role limit, or none, instead of the
+// agent’s; a role alone only narrows the agent’s.
 type WorkspacePolicyUpdateResponseConfigEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseConfigEditAgentChannelsAutomation `json:"automation"`
@@ -3545,8 +3832,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannels) UnmarshalJSON(dat
 // Automations.
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3570,8 +3860,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsAutomation) Unmarsh
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3594,8 +3887,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsAutomationRole) Unm
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3619,8 +3915,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsImessage) Unmarshal
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3643,8 +3942,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsImessageRole) Unmar
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3666,8 +3968,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsMcp) UnmarshalJSON(
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3690,8 +3995,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsMcpRole) UnmarshalJ
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3715,8 +4023,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsSlack) UnmarshalJSO
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3739,8 +4050,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsSlackRole) Unmarsha
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3764,8 +4078,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsTelegram) Unmarshal
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3788,8 +4105,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsTelegramRole) Unmar
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -3811,8 +4131,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsWeb) UnmarshalJSON(
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3833,8 +4156,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAgentChannelsWebRole) UnmarshalJ
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3861,8 +4187,11 @@ type WorkspacePolicyUpdateResponseConfigEditAPI struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -3880,8 +4209,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditAPI) UnmarshalJSON(data []byte) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -3907,8 +4239,11 @@ type WorkspacePolicyUpdateResponseConfigEditUi struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -3926,8 +4261,11 @@ func (r *WorkspacePolicyUpdateResponseConfigEditUi) UnmarshalJSON(data []byte) e
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4004,11 +4342,11 @@ type WorkspacePolicyUpdateResponseConfigAreasAutomationsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseConfigAreasAutomationsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -4030,12 +4368,16 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEdit) UnmarshalJSON(
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -4060,8 +4402,9 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgent) Unmarshal
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsAutomation `json:"automation"`
@@ -4099,8 +4442,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannels) U
 // Automations.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4124,8 +4470,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsAut
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4148,8 +4497,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsAut
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4173,8 +4525,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsIme
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4197,8 +4552,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsIme
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4222,8 +4580,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsMcp
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4246,8 +4607,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsMcp
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4271,8 +4635,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsSla
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4295,8 +4662,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsSla
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4320,8 +4690,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsTel
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4344,8 +4717,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsTel
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4369,8 +4745,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsWeb
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4391,8 +4770,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentChannelsWeb
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4412,16 +4794,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAgentRole) Unmar
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -4441,8 +4826,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAPI) UnmarshalJS
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4462,16 +4850,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditAPIRole) Unmarsh
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasAutomationsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -4491,8 +4882,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasAutomationsEditUi) UnmarshalJSO
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasAutomationsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4544,11 +4938,11 @@ type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -4572,12 +4966,16 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEdit) Unmarsha
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -4602,8 +5000,9 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgent) Unm
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsAutomation `json:"automation"`
@@ -4641,8 +5040,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 // Automations.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4666,8 +5068,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4690,8 +5095,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4715,8 +5123,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4739,8 +5150,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4764,8 +5178,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4788,8 +5205,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4813,8 +5233,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4837,8 +5260,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4862,8 +5288,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4886,8 +5315,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -4911,8 +5343,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4933,8 +5368,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentChann
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -4954,16 +5392,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAgentRole)
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -4983,8 +5424,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAPI) Unmar
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5004,16 +5448,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditAPIRole) U
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -5033,8 +5480,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditUi) Unmars
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5345,11 +5795,11 @@ type WorkspacePolicyUpdateResponseConfigAreasConnectionsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseConfigAreasConnectionsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -5371,12 +5821,16 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEdit) UnmarshalJSON(
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -5401,8 +5855,9 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgent) Unmarshal
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsAutomation `json:"automation"`
@@ -5440,8 +5895,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannels) U
 // Automations.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -5465,8 +5923,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsAut
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5489,8 +5950,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsAut
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -5514,8 +5978,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsIme
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5538,8 +6005,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsIme
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -5563,8 +6033,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsMcp
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5587,8 +6060,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsMcp
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -5612,8 +6088,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsSla
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5636,8 +6115,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsSla
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -5661,8 +6143,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsTel
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5685,8 +6170,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsTel
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -5710,8 +6198,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsWeb
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5732,8 +6223,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentChannelsWeb
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5753,16 +6247,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAgentRole) Unmar
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -5782,8 +6279,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAPI) UnmarshalJS
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -5803,16 +6303,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditAPIRole) Unmarsh
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasConnectionsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -5832,8 +6335,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditUi) UnmarshalJSO
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6031,11 +6537,11 @@ type WorkspacePolicyUpdateResponseConfigAreasDataModelEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseConfigAreasDataModelEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseConfigAreasDataModelEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -6057,12 +6563,16 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEdit) UnmarshalJSON(da
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -6087,8 +6597,9 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgent) UnmarshalJS
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsAutomation `json:"automation"`
@@ -6126,8 +6637,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannels) Unm
 // Automations.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -6151,8 +6665,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsAutom
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6175,8 +6692,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsAutom
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -6200,8 +6720,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsImess
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6224,8 +6747,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsImess
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -6249,8 +6775,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsMcp) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6273,8 +6802,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsMcpRo
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -6298,8 +6830,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsSlack
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6322,8 +6857,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsSlack
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -6347,8 +6885,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsTeleg
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6371,8 +6912,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsTeleg
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -6396,8 +6940,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsWeb) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6418,8 +6965,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentChannelsWebRo
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6439,16 +6989,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAgentRole) Unmarsh
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -6466,8 +7019,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAPI) UnmarshalJSON
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -6487,16 +7043,19 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditAPIRole) Unmarshal
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseConfigAreasDataModelEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -6514,8 +7073,11 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasDataModelEditUi) UnmarshalJSON(
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseConfigAreasDataModelEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7584,8 +8146,11 @@ const (
 )
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueLimit struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7605,8 +8170,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueLimit) UnmarshalJSON(data [
 
 type WorkspacePolicyUpdateResponseDiffObjectValueObject struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObjectRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -7628,8 +8196,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject) UnmarshalJSON(data 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObjectRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7648,7 +8219,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObjectRole) UnmarshalJSON(d
 }
 
 // Exceptions to `agent.status`, by channel. A channel with no status inherits it.
-// Its role limit is enforced in addition to the agent and area limits.
+// A channel that sets a status uses its own role limit, or none, instead of the
+// agent’s; a role alone only narrows the agent’s.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2 struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject2Automation `json:"automation"`
@@ -7684,8 +8256,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2) UnmarshalJSON(data
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2Automation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject2AutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -7709,8 +8284,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2Automation) Unmarsha
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2AutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7733,8 +8311,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2AutomationRole) Unma
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2Imessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject2ImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -7758,8 +8339,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2Imessage) UnmarshalJ
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2ImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7782,8 +8366,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2ImessageRole) Unmars
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2Mcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject2McpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -7805,8 +8392,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2Mcp) UnmarshalJSON(d
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2McpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7829,8 +8419,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2McpRole) UnmarshalJS
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2Slack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject2SlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -7852,8 +8445,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2Slack) UnmarshalJSON
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2SlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7876,8 +8472,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2SlackRole) Unmarshal
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2Telegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject2TelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -7901,8 +8500,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2Telegram) UnmarshalJ
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2TelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7925,8 +8527,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2TelegramRole) Unmars
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2Web struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject2WebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -7948,8 +8553,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2Web) UnmarshalJSON(d
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject2WebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -7973,12 +8581,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject2WebRole) UnmarshalJS
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3 struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueObject3Channels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject3Role `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -8001,8 +8613,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3) UnmarshalJSON(data
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3Channels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsAutomation `json:"automation"`
@@ -8040,8 +8653,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3Channels) UnmarshalJ
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8065,8 +8681,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsAutomation) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8089,8 +8708,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsAutomationRo
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8114,8 +8736,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsImessage) Un
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8138,8 +8763,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsImessageRole
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8163,8 +8791,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsMcp) Unmarsh
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8187,8 +8818,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsMcpRole) Unm
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8212,8 +8846,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsSlack) Unmar
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8236,8 +8873,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsSlackRole) U
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8261,8 +8901,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsTelegram) Un
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8285,8 +8928,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsTelegramRole
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8310,8 +8956,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsWeb) Unmarsh
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8332,8 +8981,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject3ChannelsWebRole) Unm
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject3Role struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8357,11 +9009,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject4 struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueObject4Agent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueObject4API `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueObject4Ui `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -8383,12 +9035,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4) UnmarshalJSON(data
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4Agent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -8411,8 +9067,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4Agent) UnmarshalJSON
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsAutomation `json:"automation"`
@@ -8450,8 +9107,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannels) Unmar
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8475,8 +9135,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsAutomat
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8499,8 +9162,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsAutomat
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8524,8 +9190,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsImessag
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8548,8 +9217,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsImessag
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8573,8 +9245,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsMcp) Un
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8597,8 +9272,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsMcpRole
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8622,8 +9300,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsSlack) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8646,8 +9327,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsSlackRo
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8671,8 +9355,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsTelegra
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8695,8 +9382,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsTelegra
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -8720,8 +9410,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsWeb) Un
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8742,8 +9435,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentChannelsWebRole
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8763,16 +9459,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4AgentRole) Unmarshal
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4API struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4APIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -8790,8 +9489,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4API) UnmarshalJSON(d
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4APIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8811,16 +9513,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4APIRole) UnmarshalJS
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4Ui struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject4UiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -8838,8 +9543,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject4Ui) UnmarshalJSON(da
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject4UiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -8885,11 +9593,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEdit struct 
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -8913,12 +9621,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEdit) Un
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -8943,8 +9655,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsAutomation `json:"automation"`
@@ -8982,8 +9695,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -9007,8 +9723,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9031,8 +9750,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -9056,8 +9778,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9080,8 +9805,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -9105,8 +9833,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9129,8 +9860,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -9154,8 +9888,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9178,8 +9915,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -9203,8 +9943,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9227,8 +9970,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -9252,8 +9998,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9274,8 +10023,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9295,16 +10047,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAgen
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -9324,8 +10079,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAPI)
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9345,16 +10103,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditAPIR
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -9374,8 +10135,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditUi) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9845,11 +10609,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccount
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -9873,12 +10637,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -9903,8 +10671,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsAutomation `json:"automation"`
@@ -9942,8 +10711,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -9967,8 +10739,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -9991,8 +10766,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -10016,8 +10794,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -10040,8 +10821,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -10065,8 +10849,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -10089,8 +10876,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -10114,8 +10904,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -10138,8 +10931,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -10163,8 +10959,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -10187,8 +10986,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -10212,8 +11014,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -10234,8 +11039,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -10255,16 +11063,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -10284,8 +11095,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -10305,16 +11119,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -10334,8 +11151,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11043,11 +11863,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject15Edit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueObject15EditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -11069,12 +11889,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15Edit) UnmarshalJSON
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -11099,8 +11923,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgent) Unmarsha
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsAutomation `json:"automation"`
@@ -11138,8 +11963,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannels) 
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11163,8 +11991,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsAu
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11187,8 +12018,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsAu
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11212,8 +12046,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsIm
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11236,8 +12073,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsIm
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11261,8 +12101,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsMc
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11285,8 +12128,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsMc
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11310,8 +12156,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsSl
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11334,8 +12183,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsSl
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11359,8 +12211,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsTe
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11383,8 +12238,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsTe
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11408,8 +12266,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsWe
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11430,8 +12291,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentChannelsWe
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11451,16 +12315,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAgentRole) Unma
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -11480,8 +12347,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAPI) UnmarshalJ
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11501,16 +12371,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditAPIRole) Unmars
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject15EditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -11530,8 +12403,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditUi) UnmarshalJS
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15EditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11764,11 +12640,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEdit struct 
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -11792,12 +12668,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEdit) Un
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -11822,8 +12702,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsAutomation `json:"automation"`
@@ -11861,8 +12742,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11886,8 +12770,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11910,8 +12797,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11935,8 +12825,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -11959,8 +12852,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -11984,8 +12880,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12008,8 +12907,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12033,8 +12935,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12057,8 +12962,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12082,8 +12990,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12106,8 +13017,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12131,8 +13045,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12153,8 +13070,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12174,16 +13094,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAgen
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -12203,8 +13126,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAPI)
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12224,16 +13150,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditAPIR
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -12253,8 +13182,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditUi) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16AutomationsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12306,11 +13238,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEdit s
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -12334,12 +13266,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -12364,8 +13300,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsAutomation `json:"automation"`
@@ -12403,8 +13340,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12428,8 +13368,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12452,8 +13395,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12477,8 +13423,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12501,8 +13450,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12526,8 +13478,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12550,8 +13505,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12575,8 +13533,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12599,8 +13560,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12624,8 +13588,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12648,8 +13615,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -12673,8 +13643,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12695,8 +13668,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12716,16 +13692,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -12745,8 +13724,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -12766,16 +13748,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -12795,8 +13780,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEd
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13109,11 +14097,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEdit struct 
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -13137,12 +14125,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEdit) Un
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -13167,8 +14159,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsAutomation `json:"automation"`
@@ -13206,8 +14199,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13231,8 +14227,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13255,8 +14254,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13280,8 +14282,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13304,8 +14309,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13329,8 +14337,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13353,8 +14364,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13378,8 +14392,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13402,8 +14419,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13427,8 +14447,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13451,8 +14474,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13476,8 +14502,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13498,8 +14527,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13519,16 +14551,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAgen
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -13548,8 +14583,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAPI)
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13569,16 +14607,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditAPIR
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -13598,8 +14639,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditUi) 
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13799,11 +14843,11 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgent `json:"agent"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAPI `json:"api"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditUi `json:"ui"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -13827,12 +14871,16 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEdit) Unma
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannels `json:"channels"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentRole `json:"role"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -13857,8 +14905,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgent)
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsAutomation `json:"automation"`
@@ -13896,8 +14945,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 // Automations.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsAutomationRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13921,8 +14973,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsAutomationRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13945,8 +15000,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsImessageRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -13970,8 +15028,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsImessageRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -13994,8 +15055,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsMcpRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14019,8 +15083,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsMcpRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -14043,8 +15110,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsSlackRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14068,8 +15138,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsSlackRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -14092,8 +15165,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsTelegramRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14117,8 +15193,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsTelegramRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -14141,8 +15220,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsWebRole `json:"role"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14166,8 +15248,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentChannelsWebRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -14188,8 +15273,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentC
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -14209,16 +15297,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAgentR
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAPI struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAPIRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -14238,8 +15329,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAPI) U
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAPIRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -14259,16 +15353,19 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditAPIRol
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditUi struct {
 	// `ALLOWED` lets this access change configuration; `BLOCKED` refuses it.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditUiRole `json:"role"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -14288,8 +15385,11 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditUi) Un
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16DataModelEditUiRole struct {
 	// Any of "OWNER", "ADMIN", "MEMBER".
 	Limit string `json:"limit" api:"required"`
@@ -14534,11 +15634,11 @@ type WorkspacePolicyUpdateParamsConfigAreasAutomationsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgent `json:"agent,omitzero"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAPI `json:"api,omitzero"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateParamsConfigAreasAutomationsEditUi `json:"ui,omitzero"`
 	paramObj
 }
@@ -14555,12 +15655,16 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasAutomationsEdit) UnmarshalJSON(da
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannels `json:"channels,omitzero"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentRole `json:"role,omitzero"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -14584,8 +15688,9 @@ func init() {
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsAutomation `json:"automation,omitzero"`
@@ -14613,8 +15718,11 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannels) Unm
 // Automations.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsAutomationRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14638,8 +15746,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsAutomationRole struct {
@@ -14665,8 +15776,11 @@ func init() {
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsImessageRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14690,8 +15804,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsImessageRole struct {
@@ -14717,8 +15834,11 @@ func init() {
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsMcpRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14742,8 +15862,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsMcpRole struct {
@@ -14769,8 +15892,11 @@ func init() {
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsSlackRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14794,8 +15920,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsSlackRole struct {
@@ -14821,8 +15950,11 @@ func init() {
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsTelegramRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14846,8 +15978,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsTelegramRole struct {
@@ -14873,8 +16008,11 @@ func init() {
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsWebRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -14898,8 +16036,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentChannelsWebRole struct {
@@ -14923,8 +16064,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAgentRole struct {
@@ -14947,8 +16091,8 @@ func init() {
 	)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAPI struct {
@@ -14957,8 +16101,11 @@ type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAPI struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAPIRole `json:"role,omitzero"`
 	paramObj
 }
@@ -14978,8 +16125,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditAPIRole struct {
@@ -15002,8 +16152,8 @@ func init() {
 	)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditUi struct {
@@ -15012,8 +16162,11 @@ type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditUi struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasAutomationsEditUiRole `json:"role,omitzero"`
 	paramObj
 }
@@ -15033,8 +16186,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasAutomationsEditUiRole struct {
@@ -15085,11 +16241,11 @@ type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgent `json:"agent,omitzero"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAPI `json:"api,omitzero"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditUi `json:"ui,omitzero"`
 	paramObj
 }
@@ -15106,12 +16262,16 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEdit) UnmarshalJ
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannels `json:"channels,omitzero"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentRole `json:"role,omitzero"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -15135,8 +16295,9 @@ func init() {
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsAutomation `json:"automation,omitzero"`
@@ -15164,8 +16325,11 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannel
 // Automations.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsAutomationRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -15189,8 +16353,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsAutomationRole struct {
@@ -15216,8 +16383,11 @@ func init() {
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsImessageRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -15241,8 +16411,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsImessageRole struct {
@@ -15268,8 +16441,11 @@ func init() {
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsMcpRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -15293,8 +16469,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsMcpRole struct {
@@ -15320,8 +16499,11 @@ func init() {
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsSlackRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -15345,8 +16527,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsSlackRole struct {
@@ -15372,8 +16557,11 @@ func init() {
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsTelegramRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -15397,8 +16585,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsTelegramRole struct {
@@ -15424,8 +16615,11 @@ func init() {
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsWebRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -15449,8 +16643,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentChannelsWebRole struct {
@@ -15474,8 +16671,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAgentRole struct {
@@ -15498,8 +16698,8 @@ func init() {
 	)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAPI struct {
@@ -15508,8 +16708,11 @@ type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAPI struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAPIRole `json:"role,omitzero"`
 	paramObj
 }
@@ -15529,8 +16732,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditAPIRole struct {
@@ -15553,8 +16759,8 @@ func init() {
 	)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditUi struct {
@@ -15563,8 +16769,11 @@ type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditUi struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditUiRole `json:"role,omitzero"`
 	paramObj
 }
@@ -15584,8 +16793,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsEditUiRole struct {
@@ -15890,11 +17102,11 @@ type WorkspacePolicyUpdateParamsConfigAreasConnectionsEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgent `json:"agent,omitzero"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAPI `json:"api,omitzero"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateParamsConfigAreasConnectionsEditUi `json:"ui,omitzero"`
 	paramObj
 }
@@ -15911,12 +17123,16 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectionsEdit) UnmarshalJSON(da
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannels `json:"channels,omitzero"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentRole `json:"role,omitzero"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -15940,8 +17156,9 @@ func init() {
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsAutomation `json:"automation,omitzero"`
@@ -15969,8 +17186,11 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannels) Unm
 // Automations.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsAutomationRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -15994,8 +17214,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsAutomationRole struct {
@@ -16021,8 +17244,11 @@ func init() {
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsImessageRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16046,8 +17272,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsImessageRole struct {
@@ -16073,8 +17302,11 @@ func init() {
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsMcpRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16098,8 +17330,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsMcpRole struct {
@@ -16125,8 +17360,11 @@ func init() {
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsSlackRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16150,8 +17388,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsSlackRole struct {
@@ -16177,8 +17418,11 @@ func init() {
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsTelegramRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16202,8 +17446,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsTelegramRole struct {
@@ -16229,8 +17476,11 @@ func init() {
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsWebRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16254,8 +17504,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentChannelsWebRole struct {
@@ -16279,8 +17532,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAgentRole struct {
@@ -16303,8 +17559,8 @@ func init() {
 	)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAPI struct {
@@ -16313,8 +17569,11 @@ type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAPI struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAPIRole `json:"role,omitzero"`
 	paramObj
 }
@@ -16334,8 +17593,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditAPIRole struct {
@@ -16358,8 +17620,8 @@ func init() {
 	)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditUi struct {
@@ -16368,8 +17630,11 @@ type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditUi struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasConnectionsEditUiRole `json:"role,omitzero"`
 	paramObj
 }
@@ -16389,8 +17654,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsEditUiRole struct {
@@ -16586,11 +17854,11 @@ type WorkspacePolicyUpdateParamsConfigAreasDataModelEdit struct {
 	// Lightfield agents and outside AI tools over MCP, in this area. Leave out to
 	// follow root `edit.agent`.
 	Agent WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgent `json:"agent,omitzero"`
-	// API keys in this area. Leave out to inherit root API access; a role limit
-	// applies in addition to the root limit.
+	// API keys in this area. Leave out to inherit root API access. When set, its own
+	// role limit, or none, applies instead of the root limit.
 	API WorkspacePolicyUpdateParamsConfigAreasDataModelEditAPI `json:"api,omitzero"`
-	// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-	// role limit applies in addition to the root limit.
+	// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+	// set, its own role limit, or none, applies instead of the root limit.
 	Ui WorkspacePolicyUpdateParamsConfigAreasDataModelEditUi `json:"ui,omitzero"`
 	paramObj
 }
@@ -16607,12 +17875,16 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasDataModelEdit) UnmarshalJSON(data
 // follow root `edit.agent`.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgent struct {
 	// Channel statuses in this area take precedence over the area agent status, then
-	// root channel status, then root agent status. Role limits at all applicable
-	// levels still apply.
+	// root channel status, then root agent status. The role limit comes from the first
+	// of them, in the same order, that sets a status; a role set without a status on
+	// the way only narrows it.
 	Channels WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannels `json:"channels,omitzero"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentRole `json:"role,omitzero"`
 	// Leave out to follow root `edit.agent`.
 	//
@@ -16636,8 +17908,9 @@ func init() {
 }
 
 // Channel statuses in this area take precedence over the area agent status, then
-// root channel status, then root agent status. Role limits at all applicable
-// levels still apply.
+// root channel status, then root agent status. The role limit comes from the first
+// of them, in the same order, that sets a status; a role set without a status on
+// the way only narrows it.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsAutomation `json:"automation,omitzero"`
@@ -16665,8 +17938,11 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannels) Unmar
 // Automations.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsAutomationRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16690,8 +17966,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsAutomationRole struct {
@@ -16717,8 +17996,11 @@ func init() {
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsImessageRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16742,8 +18024,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsImessageRole struct {
@@ -16769,8 +18054,11 @@ func init() {
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsMcpRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16794,8 +18082,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsMcpRole struct {
@@ -16821,8 +18112,11 @@ func init() {
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsSlackRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16846,8 +18140,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsSlackRole struct {
@@ -16873,8 +18170,11 @@ func init() {
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsTelegramRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16898,8 +18198,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsTelegramRole struct {
@@ -16925,8 +18228,11 @@ func init() {
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsWebRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -16950,8 +18256,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentChannelsWebRole struct {
@@ -16975,8 +18284,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAgentRole struct {
@@ -16999,8 +18311,8 @@ func init() {
 	)
 }
 
-// API keys in this area. Leave out to inherit root API access; a role limit
-// applies in addition to the root limit.
+// API keys in this area. Leave out to inherit root API access. When set, its own
+// role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAPI struct {
@@ -17009,8 +18321,11 @@ type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAPI struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditAPIRole `json:"role,omitzero"`
 	paramObj
 }
@@ -17030,8 +18345,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditAPIRole struct {
@@ -17054,8 +18372,8 @@ func init() {
 	)
 }
 
-// Members changing this area in the app. Leave out to follow root `edit.ui`; a
-// role limit applies in addition to the root limit.
+// Members changing this area in the app. Leave out to follow root `edit.ui`. When
+// set, its own role limit, or none, applies instead of the root limit.
 //
 // The property Status is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditUi struct {
@@ -17064,8 +18382,11 @@ type WorkspacePolicyUpdateParamsConfigAreasDataModelEditUi struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigAreasDataModelEditUiRole `json:"role,omitzero"`
 	paramObj
 }
@@ -17085,8 +18406,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigAreasDataModelEditUiRole struct {
@@ -17149,11 +18473,15 @@ type WorkspacePolicyUpdateParamsConfigEditAgent struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Exceptions to `agent.status`, by channel. A channel with no status inherits it.
-	// Its role limit is enforced in addition to the agent and area limits.
+	// A channel that sets a status uses its own role limit, or none, instead of the
+	// agent’s; a role alone only narrows the agent’s.
 	Channels WorkspacePolicyUpdateParamsConfigEditAgentChannels `json:"channels,omitzero"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAgentRole `json:"role,omitzero"`
 	paramObj
 }
@@ -17173,7 +18501,8 @@ func init() {
 }
 
 // Exceptions to `agent.status`, by channel. A channel with no status inherits it.
-// Its role limit is enforced in addition to the agent and area limits.
+// A channel that sets a status uses its own role limit, or none, instead of the
+// agent’s; a role alone only narrows the agent’s.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannels struct {
 	// Automations.
 	Automation WorkspacePolicyUpdateParamsConfigEditAgentChannelsAutomation `json:"automation,omitzero"`
@@ -17201,8 +18530,11 @@ func (r *WorkspacePolicyUpdateParamsConfigEditAgentChannels) UnmarshalJSON(data 
 // Automations.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsAutomation struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAgentChannelsAutomationRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -17226,8 +18558,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsAutomationRole struct {
@@ -17253,8 +18588,11 @@ func init() {
 // The Lightfield agent over iMessage.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsImessage struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAgentChannelsImessageRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -17278,8 +18616,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsImessageRole struct {
@@ -17305,8 +18646,11 @@ func init() {
 // Outside AI tools connected over MCP.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsMcp struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAgentChannelsMcpRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -17330,8 +18674,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsMcpRole struct {
@@ -17357,8 +18704,11 @@ func init() {
 // The Lightfield agent in Slack.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsSlack struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAgentChannelsSlackRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -17382,8 +18732,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsSlackRole struct {
@@ -17409,8 +18762,11 @@ func init() {
 // The Lightfield agent in Telegram.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsTelegram struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAgentChannelsTelegramRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -17434,8 +18790,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsTelegramRole struct {
@@ -17461,8 +18820,11 @@ func init() {
 // Lightfield chat in the web app.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsWeb struct {
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAgentChannelsWebRole `json:"role,omitzero"`
 	// Leave out to follow `agent.status`.
 	//
@@ -17486,8 +18848,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAgentChannelsWebRole struct {
@@ -17511,8 +18876,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAgentRole struct {
@@ -17546,8 +18914,11 @@ type WorkspacePolicyUpdateParamsConfigEditAPI struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditAPIRole `json:"role,omitzero"`
 	paramObj
 }
@@ -17567,8 +18938,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditAPIRole struct {
@@ -17601,8 +18975,11 @@ type WorkspacePolicyUpdateParamsConfigEditUi struct {
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero" api:"required"`
 	// Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-	// out for no additional role limit. Every applicable role limit must pass. Not
-	// accepted when `status` is `BLOCKED` (400).
+	// out for no role limit: an access with a `status` and no `role` admits every
+	// member. The limit that applies is the one on the most specific access that sets
+	// a `status`; a `role` set without a `status` only narrows it, and broader limits
+	// apply only where nothing more specific sets a `status`. Not accepted when
+	// `status` is `BLOCKED` (400).
 	Role WorkspacePolicyUpdateParamsConfigEditUiRole `json:"role,omitzero"`
 	paramObj
 }
@@ -17622,8 +18999,11 @@ func init() {
 }
 
 // Minimum workspace role: `OWNER` (owners) or `ADMIN` (owners and admins). Leave
-// out for no additional role limit. Every applicable role limit must pass. Not
-// accepted when `status` is `BLOCKED` (400).
+// out for no role limit: an access with a `status` and no `role` admits every
+// member. The limit that applies is the one on the most specific access that sets
+// a `status`; a `role` set without a `status` only narrows it, and broader limits
+// apply only where nothing more specific sets a `status`. Not accepted when
+// `status` is `BLOCKED` (400).
 //
 // The property Limit is required.
 type WorkspacePolicyUpdateParamsConfigEditUiRole struct {

@@ -107,10 +107,10 @@ type Client struct {
 	// runs.
 	Automation AutomationService
 	// Rules the workspace sets on itself. The config lock decides which access (the
-	// app, agents, API keys) may change the workspace’s configuration. Agent and API
-	// role limits can narrow root access, an area, or an agent channel. Reading needs
-	// a workspace owner or admin; changing the policy needs the workspace owner’s API
-	// key.
+	// app, agents, API keys) may change the workspace’s configuration. Role limits can
+	// be set on root access, an area, or an agent channel; the one on the most
+	// specific access that sets a status applies. Reading needs a workspace owner or
+	// admin; changing the policy needs the workspace owner’s API key.
 	WorkspacePolicy WorkspacePolicyService
 }
 
