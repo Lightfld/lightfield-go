@@ -1874,8 +1874,8 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsAcco
 // otherwise): the app sets both with one control.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsAccountRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -1906,8 +1906,8 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsAcco
 // how far back a member may extend it.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsBackfillMonths struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue int64 `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -1935,8 +1935,8 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsBack
 // otherwise): the app sets both with one control.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsContactRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -1968,8 +1968,8 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsCont
 // otherwise).
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsDefaultInteractionPrivacySettings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "METADATA", "SELECTED", "FULL".
 	DefaultValue string `json:"defaultValue"`
@@ -1999,8 +1999,8 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsDefa
 // Whether meetings with only internal teammates are synced.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsIncludeInternalMeetings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue bool `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -2026,8 +2026,8 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsIncl
 // Whether mail and meetings from public email domains are synced.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectedAccountsSettingsSalesInteractionDomains struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "NON_PUBLIC_ONLY", "NON_PUBLIC_AND_PUBLIC".
 	DefaultValue string `json:"defaultValue"`
@@ -5137,8 +5137,8 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsAccoun
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsAccountRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -5169,8 +5169,8 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsAccoun
 // how far back a member may extend it.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsBackfillMonths struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue int64 `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -5198,8 +5198,8 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsBackfi
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsContactRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -5231,8 +5231,8 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsContac
 // otherwise).
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsDefaultInteractionPrivacySettings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "METADATA", "SELECTED", "FULL".
 	DefaultValue string `json:"defaultValue"`
@@ -5262,8 +5262,8 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsDefaul
 // Whether meetings with only internal teammates are synced.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsIncludeInternalMeetings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue bool `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -5289,8 +5289,8 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsInclud
 // Whether mail and meetings from public email domains are synced.
 type WorkspacePolicyUpdateResponseConfigAreasConnectedAccountsSettingsSalesInteractionDomains struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "NON_PUBLIC_ONLY", "NON_PUBLIC_AND_PUBLIC".
 	DefaultValue string `json:"defaultValue"`
@@ -9397,8 +9397,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyAreaEditUiRo
 
 type WorkspacePolicyUpdateResponseDiffObjectValueObject5 struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -9425,8 +9425,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject5) UnmarshalJSON(data
 
 type WorkspacePolicyUpdateResponseDiffObjectValueObject6 struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "METADATA", "SELECTED", "FULL".
 	DefaultValue string `json:"defaultValue"`
@@ -9453,8 +9453,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject6) UnmarshalJSON(data
 
 type WorkspacePolicyUpdateResponseDiffObjectValueObject7 struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "NON_PUBLIC_ONLY", "NON_PUBLIC_AND_PUBLIC".
 	DefaultValue string `json:"defaultValue"`
@@ -9481,8 +9481,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject7) UnmarshalJSON(data
 
 type WorkspacePolicyUpdateResponseDiffObjectValueObject8 struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue bool `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -9505,8 +9505,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject8) UnmarshalJSON(data
 
 type WorkspacePolicyUpdateResponseDiffObjectValueObject9 struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue int64 `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -9635,8 +9635,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject11AccountContactRecor
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject11AccountRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -9667,8 +9667,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject11AccountRecordCreati
 // how far back a member may extend it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject11BackfillMonths struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue int64 `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -9696,8 +9696,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject11BackfillMonths) Unm
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject11ContactRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -9729,8 +9729,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject11ContactRecordCreati
 // otherwise).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject11DefaultInteractionPrivacySettings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "METADATA", "SELECTED", "FULL".
 	DefaultValue string `json:"defaultValue"`
@@ -9760,8 +9760,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject11DefaultInteractionP
 // Whether meetings with only internal teammates are synced.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject11IncludeInternalMeetings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue bool `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -9787,8 +9787,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject11IncludeInternalMeet
 // Whether mail and meetings from public email domains are synced.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject11SalesInteractionDomains struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "NON_PUBLIC_ONLY", "NON_PUBLIC_AND_PUBLIC".
 	DefaultValue string `json:"defaultValue"`
@@ -10438,8 +10438,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaSettingsAccountRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -10470,8 +10470,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // how far back a member may extend it.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaSettingsBackfillMonths struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue int64 `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -10499,8 +10499,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaSettingsContactRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -10532,8 +10532,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // otherwise).
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaSettingsDefaultInteractionPrivacySettings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "METADATA", "SELECTED", "FULL".
 	DefaultValue string `json:"defaultValue"`
@@ -10563,8 +10563,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // Whether meetings with only internal teammates are synced.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaSettingsIncludeInternalMeetings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue bool `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -10590,8 +10590,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAcc
 // Whether mail and meetings from public email domains are synced.
 type WorkspacePolicyUpdateResponseDiffObjectValueWorkspacePolicyConnectedAccountsAreaSettingsSalesInteractionDomains struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "NON_PUBLIC_ONLY", "NON_PUBLIC_AND_PUBLIC".
 	DefaultValue string `json:"defaultValue"`
@@ -12899,8 +12899,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSe
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSettingsAccountRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -12931,8 +12931,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSe
 // how far back a member may extend it.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSettingsBackfillMonths struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue int64 `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -12960,8 +12960,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSe
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSettingsContactRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue"`
@@ -12993,8 +12993,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSe
 // otherwise).
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSettingsDefaultInteractionPrivacySettings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "METADATA", "SELECTED", "FULL".
 	DefaultValue string `json:"defaultValue"`
@@ -13024,8 +13024,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSe
 // Whether meetings with only internal teammates are synced.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSettingsIncludeInternalMeetings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue bool `json:"defaultValue"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -13051,8 +13051,8 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSe
 // Whether mail and meetings from public email domains are synced.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectedAccountsSettingsSalesInteractionDomains struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "NON_PUBLIC_ONLY", "NON_PUBLIC_AND_PUBLIC".
 	DefaultValue string `json:"defaultValue"`
@@ -15683,8 +15683,8 @@ func init() {
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsAccountRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue,omitzero"`
@@ -15718,8 +15718,8 @@ func init() {
 // how far back a member may extend it.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsBackfillMonths struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue param.Opt[int64] `json:"defaultValue,omitzero"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -15741,8 +15741,8 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsBackfill
 // otherwise): the app sets both with one control.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsContactRecordCreation struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "OFF", "BIDIRECTIONAL", "SELECTIVE", "AUTO".
 	DefaultValue string `json:"defaultValue,omitzero"`
@@ -15777,8 +15777,8 @@ func init() {
 // otherwise).
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsDefaultInteractionPrivacySettings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "METADATA", "SELECTED", "FULL".
 	DefaultValue string `json:"defaultValue,omitzero"`
@@ -15811,8 +15811,8 @@ func init() {
 // Whether meetings with only internal teammates are synced.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsIncludeInternalMeetings struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	DefaultValue param.Opt[bool] `json:"defaultValue,omitzero"`
 	// The loosest value a member may choose for their own accounts. Leave out for no
 	// limit. Applies when a member changes the setting; accounts already above it keep
@@ -15832,8 +15832,8 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsIncludeI
 // Whether mail and meetings from public email domains are synced.
 type WorkspacePolicyUpdateParamsConfigAreasConnectedAccountsSettingsSalesInteractionDomains struct {
 	// What a newly connected account starts with. Must be at or stricter than `limit`
-	// (400). Leave out to start at `limit`, or at the product default when there is no
-	// `limit`.
+	// (400). Leave out to start at the product starting value, or at `limit` when
+	// `limit` is stricter.
 	//
 	// Any of "NON_PUBLIC_ONLY", "NON_PUBLIC_AND_PUBLIC".
 	DefaultValue string `json:"defaultValue,omitzero"`
