@@ -2822,8 +2822,9 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsEditUiRole) Unmars
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettings struct {
 	// Which MCP servers members may install and use. Leave out to allow every MCP
 	// server. Checked when a member installs a catalog connector, when an admin adds a
-	// custom MCP server, and when a member connects to one; a connection made before
-	// its server was blocked keeps working for now.
+	// custom MCP server, when a member connects to one, and each time chat or an
+	// automation uses a connection, so blocking a server also stops connections made
+	// before.
 	Mcp WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcp `json:"mcp"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -2843,23 +2844,18 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettings) Unmarsha
 
 // Which MCP servers members may install and use. Leave out to allow every MCP
 // server. Checked when a member installs a catalog connector, when an admin adds a
-// custom MCP server, and when a member connects to one; a connection made before
-// its server was blocked keeps working for now.
+// custom MCP server, when a member connects to one, and each time chat or an
+// automation uses a connection, so blocking a server also stops connections made
+// before.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcp struct {
 	// Lightfield’s built-in connector catalog.
 	Catalog WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcpCatalog `json:"catalog"`
 	// MCP servers added by URL, including admin-defined connectors.
 	Custom WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcpCustom `json:"custom"`
-	// The default for every MCP server not listed below: `BLOCKED` makes the lists
-	// below an allowlist, `ALLOWED` a blocklist. Leave out for `ALLOWED`.
-	//
-	// Any of "ALLOWED", "BLOCKED".
-	Status string `json:"status"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Catalog     respjson.Field
 		Custom      respjson.Field
-		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -2878,7 +2874,8 @@ type WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcpCatalog str
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcpCatalogServer `json:"servers"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -2923,12 +2920,13 @@ func (r *WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcpCatalog
 // MCP servers added by URL, including admin-defined connectors.
 type WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcpCustom struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyRetrieveResponseConfigAreasConnectionsSettingsMcpCustomServer `json:"servers"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -6363,8 +6361,9 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsEditUiRole) Unmarsha
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsSettings struct {
 	// Which MCP servers members may install and use. Leave out to allow every MCP
 	// server. Checked when a member installs a catalog connector, when an admin adds a
-	// custom MCP server, and when a member connects to one; a connection made before
-	// its server was blocked keeps working for now.
+	// custom MCP server, when a member connects to one, and each time chat or an
+	// automation uses a connection, so blocking a server also stops connections made
+	// before.
 	Mcp WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcp `json:"mcp"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -6384,23 +6383,18 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsSettings) UnmarshalJ
 
 // Which MCP servers members may install and use. Leave out to allow every MCP
 // server. Checked when a member installs a catalog connector, when an admin adds a
-// custom MCP server, and when a member connects to one; a connection made before
-// its server was blocked keeps working for now.
+// custom MCP server, when a member connects to one, and each time chat or an
+// automation uses a connection, so blocking a server also stops connections made
+// before.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcp struct {
 	// Lightfield’s built-in connector catalog.
 	Catalog WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcpCatalog `json:"catalog"`
 	// MCP servers added by URL, including admin-defined connectors.
 	Custom WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcpCustom `json:"custom"`
-	// The default for every MCP server not listed below: `BLOCKED` makes the lists
-	// below an allowlist, `ALLOWED` a blocklist. Leave out for `ALLOWED`.
-	//
-	// Any of "ALLOWED", "BLOCKED".
-	Status string `json:"status"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Catalog     respjson.Field
 		Custom      respjson.Field
-		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -6419,7 +6413,8 @@ type WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcpCatalog struc
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcpCatalogServer `json:"servers"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -6464,12 +6459,13 @@ func (r *WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcpCatalogSe
 // MCP servers added by URL, including admin-defined connectors.
 type WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcpCustom struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyUpdateResponseConfigAreasConnectionsSettingsMcpCustomServer `json:"servers"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -7517,8 +7513,10 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueUnionRole) UnmarshalJSON(da
 type WorkspacePolicyUpdateResponseDiffObjectValueUnionMcp struct {
 	// This field is from variant
 	// [WorkspacePolicyUpdateResponseDiffObjectValueObject2Mcp].
-	Role   WorkspacePolicyUpdateResponseDiffObjectValueObject2McpRole `json:"role"`
-	Status string                                                     `json:"status"`
+	Role WorkspacePolicyUpdateResponseDiffObjectValueObject2McpRole `json:"role"`
+	// This field is from variant
+	// [WorkspacePolicyUpdateResponseDiffObjectValueObject2Mcp].
+	Status string `json:"status"`
 	// This field is from variant [WorkspacePolicyUpdateResponseDiffObjectValueMcpMcp].
 	Catalog WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCatalog `json:"catalog"`
 	// This field is from variant [WorkspacePolicyUpdateResponseDiffObjectValueMcpMcp].
@@ -11480,7 +11478,8 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject12 struct {
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject12Server `json:"servers"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -11522,12 +11521,13 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject12Server) UnmarshalJS
 
 type WorkspacePolicyUpdateResponseDiffObjectValueObject13 struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject13Server `json:"servers"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -11572,16 +11572,10 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject14 struct {
 	Catalog WorkspacePolicyUpdateResponseDiffObjectValueObject14Catalog `json:"catalog"`
 	// MCP servers added by URL, including admin-defined connectors.
 	Custom WorkspacePolicyUpdateResponseDiffObjectValueObject14Custom `json:"custom"`
-	// The default for every MCP server not listed below: `BLOCKED` makes the lists
-	// below an allowlist, `ALLOWED` a blocklist. Leave out for `ALLOWED`.
-	//
-	// Any of "ALLOWED", "BLOCKED".
-	Status string `json:"status"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Catalog     respjson.Field
 		Custom      respjson.Field
-		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -11598,7 +11592,8 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject14Catalog struct {
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject14CatalogServer `json:"servers"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -11643,12 +11638,13 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject14CatalogServer) Unma
 // MCP servers added by URL, including admin-defined connectors.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject14Custom struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject14CustomServer `json:"servers"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -11694,8 +11690,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject14CustomServer) Unmar
 type WorkspacePolicyUpdateResponseDiffObjectValueMcp struct {
 	// Which MCP servers members may install and use. Leave out to allow every MCP
 	// server. Checked when a member installs a catalog connector, when an admin adds a
-	// custom MCP server, and when a member connects to one; a connection made before
-	// its server was blocked keeps working for now.
+	// custom MCP server, when a member connects to one, and each time chat or an
+	// automation uses a connection, so blocking a server also stops connections made
+	// before.
 	Mcp WorkspacePolicyUpdateResponseDiffObjectValueMcpMcp `json:"mcp"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -11713,23 +11710,18 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueMcp) UnmarshalJSON(data []b
 
 // Which MCP servers members may install and use. Leave out to allow every MCP
 // server. Checked when a member installs a catalog connector, when an admin adds a
-// custom MCP server, and when a member connects to one; a connection made before
-// its server was blocked keeps working for now.
+// custom MCP server, when a member connects to one, and each time chat or an
+// automation uses a connection, so blocking a server also stops connections made
+// before.
 type WorkspacePolicyUpdateResponseDiffObjectValueMcpMcp struct {
 	// Lightfield’s built-in connector catalog.
 	Catalog WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCatalog `json:"catalog"`
 	// MCP servers added by URL, including admin-defined connectors.
 	Custom WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCustom `json:"custom"`
-	// The default for every MCP server not listed below: `BLOCKED` makes the lists
-	// below an allowlist, `ALLOWED` a blocklist. Leave out for `ALLOWED`.
-	//
-	// Any of "ALLOWED", "BLOCKED".
-	Status string `json:"status"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Catalog     respjson.Field
 		Custom      respjson.Field
-		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -11746,7 +11738,8 @@ type WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCatalog struct {
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCatalogServer `json:"servers"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -11791,12 +11784,13 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCatalogServer) Unmars
 // MCP servers added by URL, including admin-defined connectors.
 type WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCustom struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueMcpMcpCustomServer `json:"servers"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -12431,8 +12425,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15EditUiRole) Unmarsh
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15Settings struct {
 	// Which MCP servers members may install and use. Leave out to allow every MCP
 	// server. Checked when a member installs a catalog connector, when an admin adds a
-	// custom MCP server, and when a member connects to one; a connection made before
-	// its server was blocked keeps working for now.
+	// custom MCP server, when a member connects to one, and each time chat or an
+	// automation uses a connection, so blocking a server also stops connections made
+	// before.
 	Mcp WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcp `json:"mcp"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -12452,23 +12447,18 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15Settings) Unmarshal
 
 // Which MCP servers members may install and use. Leave out to allow every MCP
 // server. Checked when a member installs a catalog connector, when an admin adds a
-// custom MCP server, and when a member connects to one; a connection made before
-// its server was blocked keeps working for now.
+// custom MCP server, when a member connects to one, and each time chat or an
+// automation uses a connection, so blocking a server also stops connections made
+// before.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcp struct {
 	// Lightfield’s built-in connector catalog.
 	Catalog WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcpCatalog `json:"catalog"`
 	// MCP servers added by URL, including admin-defined connectors.
 	Custom WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcpCustom `json:"custom"`
-	// The default for every MCP server not listed below: `BLOCKED` makes the lists
-	// below an allowlist, `ALLOWED` a blocklist. Leave out for `ALLOWED`.
-	//
-	// Any of "ALLOWED", "BLOCKED".
-	Status string `json:"status"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Catalog     respjson.Field
 		Custom      respjson.Field
-		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -12487,7 +12477,8 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcpCatalog stru
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcpCatalogServer `json:"servers"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -12532,12 +12523,13 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcpCatalogS
 // MCP servers added by URL, including admin-defined connectors.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcpCustom struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject15SettingsMcpCustomServer `json:"servers"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -14667,8 +14659,9 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsEditUiRo
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettings struct {
 	// Which MCP servers members may install and use. Leave out to allow every MCP
 	// server. Checked when a member installs a catalog connector, when an admin adds a
-	// custom MCP server, and when a member connects to one; a connection made before
-	// its server was blocked keeps working for now.
+	// custom MCP server, when a member connects to one, and each time chat or an
+	// automation uses a connection, so blocking a server also stops connections made
+	// before.
 	Mcp WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcp `json:"mcp"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -14688,23 +14681,18 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettings
 
 // Which MCP servers members may install and use. Leave out to allow every MCP
 // server. Checked when a member installs a catalog connector, when an admin adds a
-// custom MCP server, and when a member connects to one; a connection made before
-// its server was blocked keeps working for now.
+// custom MCP server, when a member connects to one, and each time chat or an
+// automation uses a connection, so blocking a server also stops connections made
+// before.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcp struct {
 	// Lightfield’s built-in connector catalog.
 	Catalog WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcpCatalog `json:"catalog"`
 	// MCP servers added by URL, including admin-defined connectors.
 	Custom WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcpCustom `json:"custom"`
-	// The default for every MCP server not listed below: `BLOCKED` makes the lists
-	// below an allowlist, `ALLOWED` a blocklist. Leave out for `ALLOWED`.
-	//
-	// Any of "ALLOWED", "BLOCKED".
-	Status string `json:"status"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Catalog     respjson.Field
 		Custom      respjson.Field
-		Status      respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -14723,7 +14711,8 @@ type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcpC
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcpCatalogServer `json:"servers"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -14768,12 +14757,13 @@ func (r *WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettings
 // MCP servers added by URL, including admin-defined connectors.
 type WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcpCustom struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyUpdateResponseDiffObjectValueObject16ConnectionsSettingsMcpCustomServer `json:"servers"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status"`
@@ -17685,8 +17675,9 @@ func init() {
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsSettings struct {
 	// Which MCP servers members may install and use. Leave out to allow every MCP
 	// server. Checked when a member installs a catalog connector, when an admin adds a
-	// custom MCP server, and when a member connects to one; a connection made before
-	// its server was blocked keeps working for now.
+	// custom MCP server, when a member connects to one, and each time chat or an
+	// automation uses a connection, so blocking a server also stops connections made
+	// before.
 	Mcp WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcp `json:"mcp,omitzero"`
 	paramObj
 }
@@ -17701,18 +17692,14 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectionsSettings) UnmarshalJSO
 
 // Which MCP servers members may install and use. Leave out to allow every MCP
 // server. Checked when a member installs a catalog connector, when an admin adds a
-// custom MCP server, and when a member connects to one; a connection made before
-// its server was blocked keeps working for now.
+// custom MCP server, when a member connects to one, and each time chat or an
+// automation uses a connection, so blocking a server also stops connections made
+// before.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcp struct {
 	// Lightfield’s built-in connector catalog.
 	Catalog WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcpCatalog `json:"catalog,omitzero"`
 	// MCP servers added by URL, including admin-defined connectors.
 	Custom WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcpCustom `json:"custom,omitzero"`
-	// The default for every MCP server not listed below: `BLOCKED` makes the lists
-	// below an allowlist, `ALLOWED` a blocklist. Leave out for `ALLOWED`.
-	//
-	// Any of "ALLOWED", "BLOCKED".
-	Status string `json:"status,omitzero"`
 	paramObj
 }
 
@@ -17724,18 +17711,13 @@ func (r *WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcp) Unmarshal
 	return apijson.UnmarshalRoot(data, r)
 }
 
-func init() {
-	apijson.RegisterFieldValidator[WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcp](
-		"status", "ALLOWED", "BLOCKED",
-	)
-}
-
 // Lightfield’s built-in connector catalog.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcpCatalog struct {
 	// Exceptions by connector id, e.g. `LINEAR`. A connector not listed follows
 	// `catalog.status`.
 	Servers map[string]WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcpCatalogServer `json:"servers,omitzero"`
-	// The default for catalog connectors. Leave out to follow `mcp.status`.
+	// The default for catalog connectors: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero"`
@@ -17781,12 +17763,13 @@ func init() {
 // MCP servers added by URL, including admin-defined connectors.
 type WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcpCustom struct {
 	// Exceptions by lowercase hostname, e.g. `mcp.example.com`. A host not listed
-	// follows `custom.status`. Entries match the hostname in the server URL, not the
-	// server behind it: a blocked entry doesn’t stop another name or an IP address for
-	// the same server, so set `custom.status` to `BLOCKED` and list the allowed hosts
-	// to enforce which servers members reach.
+	// follows `custom.status`. An entry matches the hostname in the server URL, not
+	// the server behind it, so blocking a host doesn’t block another name or IP
+	// address for the same server; to control which servers members reach, set
+	// `custom.status` to `BLOCKED` and list the allowed hosts.
 	Servers map[string]WorkspacePolicyUpdateParamsConfigAreasConnectionsSettingsMcpCustomServer `json:"servers,omitzero"`
-	// The default for custom MCP servers. Leave out to follow `mcp.status`.
+	// The default for custom MCP servers: `BLOCKED` makes `servers` an allowlist,
+	// `ALLOWED` a blocklist. Leave out for `ALLOWED`.
 	//
 	// Any of "ALLOWED", "BLOCKED".
 	Status string `json:"status,omitzero"`

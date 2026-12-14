@@ -277,7 +277,6 @@ func TestWorkspacePolicyUpdateWithOptionalParams(t *testing.T) {
 								},
 								Status: "ALLOWED",
 							},
-							Status: "ALLOWED",
 						},
 					},
 				},
