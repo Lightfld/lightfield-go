@@ -143,6 +143,7 @@ func TestObjectListWithOptionalParams(t *testing.T) {
 			Limit:  githubcomlightfldlightfieldgo.Int(1),
 			Offset: githubcomlightfldlightfieldgo.Int(0),
 			Sort:   githubcomlightfldlightfieldgo.ObjectListParamsSortCreatedAt,
+			Status: githubcomlightfldlightfieldgo.ObjectListParamsStatusActive,
 		},
 	)
 	if err != nil {

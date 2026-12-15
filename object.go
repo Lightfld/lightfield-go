@@ -112,9 +112,15 @@ func (r *ObjectService) Update(ctx context.Context, id string, params ObjectUpda
 // can no longer read. To read every record, keep advancing `offset` by `limit`
 // until it reaches `totalCount`; do not stop at a short or empty page. Use
 // `offset` and `limit` to paginate through results, and `$field` query parameters
-// to filter. See <u>[List endpoints](/using-the-api/list-endpoints/)</u> for more
-// information about <u>[pagination](/using-the-api/list-endpoints/#pagination)</u>
-// and <u>[filtering](/using-the-api/list-endpoints/#filtering)</u>.
+// to filter. Pass `status=trashed` to list trashed records instead (requires
+// `custom_objects:restore`). See
+// <u>[List endpoints](/using-the-api/list-endpoints/)</u> for more information
+// about <u>[pagination](/using-the-api/list-endpoints/#pagination)</u> and
+// <u>[filtering](/using-the-api/list-endpoints/#filtering)</u>.
+//
+// **[Required scope](/using-the-api/scopes/):** `custom_objects:read`
+//
+// **[Rate limit category](/using-the-api/rate-limits/):** Search
 func (r *ObjectService) List(ctx context.Context, entitySlug string, query ObjectListParams, opts ...option.RequestOption) (res *ObjectListResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if entitySlug == "" {
@@ -4409,6 +4415,12 @@ type ObjectListParams struct {
 	//
 	// Any of "$createdAt", "-$createdAt", "$updatedAt", "-$updatedAt".
 	Sort ObjectListParamsSort `query:"sort,omitzero" json:"-"`
+	// Which records to return by trash state. Defaults to "active". Use "trashed" to
+	// list records currently in the trash; this additionally requires this resource's
+	// `restore` scope.
+	//
+	// Any of "active", "trashed".
+	Status ObjectListParamsStatus `query:"status,omitzero" json:"-"`
 	paramObj
 }
 
@@ -4430,6 +4442,16 @@ const (
 	ObjectListParamsSortMinusCreatedAt ObjectListParamsSort = "-$createdAt"
 	ObjectListParamsSortUpdatedAt      ObjectListParamsSort = "$updatedAt"
 	ObjectListParamsSortMinusUpdatedAt ObjectListParamsSort = "-$updatedAt"
+)
+
+// Which records to return by trash state. Defaults to "active". Use "trashed" to
+// list records currently in the trash; this additionally requires this resource's
+// `restore` scope.
+type ObjectListParamsStatus string
+
+const (
+	ObjectListParamsStatusActive  ObjectListParamsStatus = "active"
+	ObjectListParamsStatusTrashed ObjectListParamsStatus = "trashed"
 )
 
 type ObjectDeleteParams struct {
