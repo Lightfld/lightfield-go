@@ -52,13 +52,15 @@ func NewWorkspacePolicyService(opts ...option.RequestOption) (r WorkspacePolicyS
 // a newly connected account starts with (`defaultValue`). A workspace that never
 // set it returns every access `ALLOWED` to owners and admins
 // (`role.limit: ADMIN`), with `updatedAt` and `updatedBy` null. The response's
-// `config` can be sent back as the POST body's `config`. The workspace owner can
-// still change the lock in the app.
+// `config` can be sent back as the POST body's `config`. With a plan that includes
+// workspace policies, the workspace owner can also change the lock in the app;
+// without one, the policy can be read here but not changed.
 //
 // A stored policy this release can’t read returns 409
-// `workspace_policy.unreadable`; the workspace owner resets it in the app. Returns
-// 404 while workspace policies aren’t available to the workspace yet. Requires a
-// workspace owner or admin.
+// `workspace_policy.unreadable`; the workspace owner resets it in the app, with or
+// without a plan that includes workspace policies. Returns 404 while workspace
+// policies aren’t available to the workspace yet. Requires a workspace owner or
+// admin.
 //
 // **[Required scope](/using-the-api/scopes/):** `config:read`
 //
@@ -95,24 +97,23 @@ func (r *WorkspacePolicyService) Get(ctx context.Context, opts ...option.Request
 // owner’s key may block any access, `config.edit.api` included. While API access
 // is `BLOCKED`, every API write is refused with 403
 // `workspace_policy.config.locked`, including this one, and only the workspace
-// owner, in the app, can change the policy. Blocking an access that is allowed
-// needs a plan with workspace policies (403 `workspace_policy.not_entitled`);
-// unlocking never does. Adding a setting’s `limit` below the loosest value, or
-// lowering it, needs that plan too; raising or removing it, or changing only
-// `defaultValue`, never does. Returns 400 for an unknown field, channel, area or
-// setting, a `defaultValue` looser than its `limit`, a setting value the app
-// doesn’t offer the workspace (an option it hasn’t turned on, such as `SELECTED`
-// visibility without Access control, a `backfillMonths` count outside the listed
-// values, or account and contact record creation set apart; a value the setting
-// already holds, as its `limit` or `defaultValue`, stays accepted), or an access
-// opened past the default limit (every access, in every area, must keep a role
-// limit of `ADMIN` or `OWNER`, whatever the plan); nothing changes when a request
-// is refused.
+// owner, in the app, can change the policy. Every change needs a plan with
+// workspace policies: without it, any request is refused with 403
+// `workspace_policy.not_entitled`, unlocking (a Terraform destroy) and loosening
+// included, and the stored policy keeps applying. Returns 400 for an unknown
+// field, channel, area or setting, a `defaultValue` looser than its `limit`, a
+// setting value the app doesn’t offer the workspace (an option it hasn’t turned
+// on, such as `SELECTED` visibility without Access control, a `backfillMonths`
+// count outside the listed values, or account and contact record creation set
+// apart; a value the setting already holds, as its `limit` or `defaultValue`,
+// stays accepted), or an access opened past the default limit (every access, in
+// every area, must keep a role limit of `ADMIN` or `OWNER`, whatever the plan);
+// nothing changes when a request is refused.
 //
 // A stored policy this release can’t read returns 409
-// `workspace_policy.unreadable`; the workspace owner resets it in the app. Returns
-// 404 while workspace policies aren’t available to the workspace yet. Requires the
-// workspace owner.
+// `workspace_policy.unreadable`; the workspace owner resets it in the app, with or
+// without a plan that includes workspace policies. Returns 404 while workspace
+// policies aren’t available to the workspace yet. Requires the workspace owner.
 //
 // **[Required scope](/using-the-api/scopes/):** `config:update`
 //
