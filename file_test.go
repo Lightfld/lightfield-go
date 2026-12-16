@@ -29,6 +29,7 @@ func TestFileNewWithOptionalParams(t *testing.T) {
 		Filename:  "x",
 		MimeType:  "mimeType",
 		SizeBytes: 1,
+		Path:      githubcomlightfldlightfieldgo.String("x"),
 		Purpose:   githubcomlightfldlightfieldgo.FileNewParamsPurposeMeetingTranscript,
 	})
 	if err != nil {

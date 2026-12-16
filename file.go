@@ -146,6 +146,10 @@ func (r *FileService) Cancel(ctx context.Context, id string, body FileCancelPara
 // If an optional `md5` hex digest is provided, the server validates the checksum
 // before marking the file as completed.
 //
+// A `filesystem` upload is copied to its `path` before it completes, and the
+// response adds `entry`. If the copy is refused, the file stays `PENDING` so the
+// call can be retried.
+//
 // **[Required scope](/using-the-api/scopes/):** `files:create`
 //
 // **[Rate limit category](/using-the-api/rate-limits/):** Write
@@ -365,6 +369,9 @@ type FileCompleteResponse struct {
 	// A link that opens this item in Google Drive, OneDrive or SharePoint. Null for a
 	// non-storage file.
 	WebURL string `json:"webUrl" api:"required"`
+	// Present for a `filesystem` upload completed by this call. A repeat call on a
+	// completed upload omits it.
+	Entry FileCompleteResponseEntry `json:"entry"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		ID          respjson.Field
@@ -380,6 +387,7 @@ type FileCompleteResponse struct {
 		Source      respjson.Field
 		Status      respjson.Field
 		WebURL      respjson.Field
+		Entry       respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -419,6 +427,28 @@ const (
 	FileCompleteResponseStatusCancelled FileCompleteResponseStatus = "CANCELLED"
 	FileCompleteResponseStatusExpired   FileCompleteResponseStatus = "EXPIRED"
 )
+
+// Present for a `filesystem` upload completed by this call. A repeat call on a
+// completed upload omits it.
+type FileCompleteResponseEntry struct {
+	// False when it replaced an existing file.
+	Created bool `json:"created" api:"required"`
+	// Where the file was written.
+	Path string `json:"path" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Created     respjson.Field
+		Path        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r FileCompleteResponseEntry) RawJSON() string { return r.JSON.raw }
+func (r *FileCompleteResponseEntry) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
 
 type FileCreateFromStorageResponse struct {
 	// Unique identifier for the file.
@@ -827,6 +857,12 @@ type FileNewParams struct {
 	MimeType string `json:"mimeType" api:"required"`
 	// Expected file size in bytes. Maximum 512 MB.
 	SizeBytes int64 `json:"sizeBytes" api:"required"`
+	// Required with `purpose: "filesystem"`, and rejected with any other purpose: the
+	// file path to write, such as `knowledge/workspace/sales/pricing.md` or
+	// `skills/user/my-skill/SKILL.md`. Completing the upload replaces any file already
+	// there, which also requires the `filesystem:update` scope. Requires the
+	// `filesystem:create` scope.
+	Path param.Opt[string] `json:"path,omitzero"`
 	// Optional validation hint. When provided, the server enforces purpose-specific
 	// MIME type and file size constraints. Use `meeting_transcript` for files that
 	// will be attached to a meeting as its transcript. Use `meeting_recording` for the
@@ -835,10 +871,14 @@ type FileNewParams struct {
 	// for the authenticated user or workspace. Completing the upload does not add it
 	// to Knowledge; promote it separately through the agent or Knowledge workflow. Use
 	// `contact_avatar` for an image that will be set as a contact photo through the
-	// contact `$profilePhotoUrl` field. Not returned in responses.
+	// contact `$profilePhotoUrl` field. Use `filesystem` with `path` to place the file
+	// in Knowledge or Skills when the upload completes; this needs an API key with the
+	// `filesystem:create` scope selected, which a full-access key, sandbox session or
+	// MCP session does not have. Only the API key that created the upload can complete
+	// or read it, and file lists omit it. Not returned in responses.
 	//
 	// Any of "meeting_transcript", "meeting_recording", "knowledge_user",
-	// "knowledge_workspace", "email_attachment", "contact_avatar".
+	// "knowledge_workspace", "email_attachment", "contact_avatar", "filesystem".
 	Purpose FileNewParamsPurpose `json:"purpose,omitzero"`
 	paramObj
 }
@@ -859,7 +899,11 @@ func (r *FileNewParams) UnmarshalJSON(data []byte) error {
 // for the authenticated user or workspace. Completing the upload does not add it
 // to Knowledge; promote it separately through the agent or Knowledge workflow. Use
 // `contact_avatar` for an image that will be set as a contact photo through the
-// contact `$profilePhotoUrl` field. Not returned in responses.
+// contact `$profilePhotoUrl` field. Use `filesystem` with `path` to place the file
+// in Knowledge or Skills when the upload completes; this needs an API key with the
+// `filesystem:create` scope selected, which a full-access key, sandbox session or
+// MCP session does not have. Only the API key that created the upload can complete
+// or read it, and file lists omit it. Not returned in responses.
 type FileNewParamsPurpose string
 
 const (
@@ -869,6 +913,7 @@ const (
 	FileNewParamsPurposeKnowledgeWorkspace FileNewParamsPurpose = "knowledge_workspace"
 	FileNewParamsPurposeEmailAttachment    FileNewParamsPurpose = "email_attachment"
 	FileNewParamsPurposeContactAvatar      FileNewParamsPurpose = "contact_avatar"
+	FileNewParamsPurposeFilesystem         FileNewParamsPurpose = "filesystem"
 )
 
 type FileListParams struct {
