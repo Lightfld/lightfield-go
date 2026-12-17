@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.15.0](https://github.com/Lightfld/lightfield-go/compare/v0.14.0...v0.15.0) (2026-12-17)
+
+
+### Features
+
+* **api:** add private filesystem API for knowledge and skills (LFD-32648) ([9d31bb4](https://github.com/Lightfld/lightfield-go/commit/9d31bb460832612815302cd904d53c63a9fee57c))
+* **api:** expose filesystem publicly, enable MCP access, and rename scope label (LFD-32956) ([f8c5ac0](https://github.com/Lightfld/lightfield-go/commit/f8c5ac0ba54453aaa4fd277f7589ee09251e55d9))
+* **api:** expose read-only custom record email and meeting links (LFD-32244) ([cf6c52d](https://github.com/Lightfld/lightfield-go/commit/cf6c52d8082f1084cc80defd3cb755e3f9955445))
+* **api:** trigger automations when emails or meetings are linked to or unlinked from custom records (LFD-32244) ([e3e14f9](https://github.com/Lightfld/lightfield-go/commit/e3e14f947045f042545cbf5112b6f7d96bc04b6e))
+* **objects:** list trashed custom object records with status=trashed ([99c8995](https://github.com/Lightfld/lightfield-go/commit/99c89957c216fbff9bf1572ad0b40ef7683a0b22))
+
+
+### Bug Fixes
+
+* **emails:** hide account and opportunity links from callers without full access ([28ec956](https://github.com/Lightfld/lightfield-go/commit/28ec95615d9141d1cc7af4f3fab1c8e962b19531))
+* **workspace-policies:** use a setting's own role limit instead of every limit above it ([b61ad20](https://github.com/Lightfld/lightfield-go/commit/b61ad205dd4b225cf14ee1f83cf27b333ab41b0f))
+* **workspace-policy:** refuse connected account setting values the app can't offer ([ca07ba2](https://github.com/Lightfld/lightfield-go/commit/ca07ba21af0180b59b0fe5c9c4225448c5ee04f3))
+
+
+### Documentation
+
+* **api:** fix workspace policy descriptions and add examples ([3c70f03](https://github.com/Lightfld/lightfield-go/commit/3c70f03a2550d9d982c6e625e3a494cfedcae0cc))
+
 ## [0.14.0](https://github.com/Lightfld/lightfield-go/compare/v0.13.0...v0.14.0) (2026-11-24)
 
 
