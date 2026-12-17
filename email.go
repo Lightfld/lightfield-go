@@ -46,7 +46,8 @@ func NewEmailService(opts ...option.RequestOption) (r EmailService) {
 // Retrieves a single email by its ID. Email fields are redacted based on the
 // caller-specific privacy resolution, and the response includes a read-only
 // `accessLevel`. When `accessLevel` is `METADATA`, the `$account` and
-// `$opportunity` relationships are left out, as in the Lightfield app.
+// `$opportunity` relationships are left out, as in the Lightfield app, and so is a
+// custom object's read-only `$obj-<type>-mail` relationship.
 //
 // **[Required scope](/using-the-api/scopes/):** `emails:read`
 //
@@ -136,9 +137,10 @@ func (r *EmailService) Draft(ctx context.Context, body EmailDraftParams, opts ..
 // connected accounts, else `METADATA`. Set `$privacySetting` to override it. The
 // response is redacted to the caller’s `accessLevel` on the logged email. When
 // `accessLevel` is `METADATA`, the `$account` and `$opportunity` relationships are
-// left out, as in the Lightfield app. Logging an email never sends it, never
-// cancels a sequence enrollment, and creates records only when `autoCreateRecords`
-// is true. Filter out personal and non-sales mail before logging.
+// left out, as in the Lightfield app, and so is a custom object's read-only
+// `$obj-<type>-mail` relationship. Logging an email never sends it, never cancels
+// a sequence enrollment, and creates records only when `autoCreateRecords` is
+// true. Filter out personal and non-sales mail before logging.
 //
 // Supports idempotency via the `Idempotency-Key` header.
 //

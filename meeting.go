@@ -51,9 +51,12 @@ func NewMeetingService(opts ...option.RequestOption) (r MeetingService) {
 // relationships are system-managed. The `$account` and `$opportunity`
 // relationships are read-only and are derived from the meeting's `$contact`
 // attendees and the accounts/opportunities those contacts belong to. They are left
-// out when `accessLevel` is `METADATA`, as in the Lightfield app. At `METADATA`,
-// the response also names no attendee: `$title` is a neutral "Private meeting",
-// and `$attendeeEmails`, `$organizerEmail`, `$manuallyAddedAttendeeEmails`,
+// out when `accessLevel` is `METADATA`, as in the Lightfield app. A custom
+// object's `$obj-<type>-meeting` relationship, to the records those contacts are
+// linked to through a relationship that forwards synced activity, is read-only and
+// left out at `METADATA` in the same way. At `METADATA`, the response also names
+// no attendee: `$title` is a neutral "Private meeting", and `$attendeeEmails`,
+// `$organizerEmail`, `$manuallyAddedAttendeeEmails`,
 // `$manuallyRemovedAttendeeEmails` and the `$contact` and `$member` relationships
 // are left out. The response is privacy-aware and includes a read-only
 // `accessLevel`. See
@@ -78,8 +81,11 @@ func (r *MeetingService) New(ctx context.Context, body MeetingNewParams, opts ..
 // and `$opportunity` relationships are read-only and are derived from the
 // meeting's `$contact` attendees and the accounts/opportunities those contacts
 // belong to. They are left out when `accessLevel` is `METADATA`, as in the
-// Lightfield app. At `METADATA`, the response also names no attendee: `$title` is
-// a neutral "Private meeting", and `$attendeeEmails`, `$organizerEmail`,
+// Lightfield app. A custom object's `$obj-<type>-meeting` relationship, to the
+// records those contacts are linked to through a relationship that forwards synced
+// activity, is read-only and left out at `METADATA` in the same way. At
+// `METADATA`, the response also names no attendee: `$title` is a neutral "Private
+// meeting", and `$attendeeEmails`, `$organizerEmail`,
 // `$manuallyAddedAttendeeEmails`, `$manuallyRemovedAttendeeEmails` and the
 // `$contact` and `$member` relationships are left out. Meeting fields and
 // transcript visibility are redacted based on the caller-specific privacy
@@ -124,8 +130,11 @@ func (r *MeetingService) Get(ctx context.Context, id string, opts ...option.Requ
 // `$account` and `$opportunity` relationships are read-only and are derived from
 // the meeting's `$contact` attendees and the accounts/opportunities those contacts
 // belong to. They are left out when `accessLevel` is `METADATA`, as in the
-// Lightfield app. At `METADATA`, the response also names no attendee: `$title` is
-// a neutral "Private meeting", and `$attendeeEmails`, `$organizerEmail`,
+// Lightfield app. A custom object's `$obj-<type>-meeting` relationship, to the
+// records those contacts are linked to through a relationship that forwards synced
+// activity, is read-only and left out at `METADATA` in the same way. At
+// `METADATA`, the response also names no attendee: `$title` is a neutral "Private
+// meeting", and `$attendeeEmails`, `$organizerEmail`,
 // `$manuallyAddedAttendeeEmails`, `$manuallyRemovedAttendeeEmails` and the
 // `$contact` and `$member` relationships are left out. The response is
 // privacy-aware and includes a read-only `accessLevel`. See
@@ -156,8 +165,11 @@ func (r *MeetingService) Update(ctx context.Context, id string, body MeetingUpda
 // The `$account` and `$opportunity` relationships are read-only and are derived
 // from the meeting's `$contact` attendees and the accounts/opportunities those
 // contacts belong to. They are left out when `accessLevel` is `METADATA`, as in
-// the Lightfield app. At `METADATA`, the response also names no attendee: `$title`
-// is a neutral "Private meeting", and `$attendeeEmails`, `$organizerEmail`,
+// the Lightfield app. A custom object's `$obj-<type>-meeting` relationship, to the
+// records those contacts are linked to through a relationship that forwards synced
+// activity, is read-only and left out at `METADATA` in the same way. At
+// `METADATA`, the response also names no attendee: `$title` is a neutral "Private
+// meeting", and `$attendeeEmails`, `$organizerEmail`,
 // `$manuallyAddedAttendeeEmails`, `$manuallyRemovedAttendeeEmails` and the
 // `$contact` and `$member` relationships are left out. A filter on
 // `$attendeeEmails` matches only meetings the caller can read in full, so it never
