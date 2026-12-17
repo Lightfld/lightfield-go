@@ -9209,7 +9209,9 @@ type AutomationNewParamsTriggerRecordUpdatedTrigger struct {
 	// the slug for a custom one) or attribute definition IDs. With no field or
 	// relationship watches, runs on any change.
 	WatchedFields []string `json:"watchedFields,omitzero"`
-	// Relationships whose additions or removals start a run.
+	// Relationships whose additions or removals start a run. A custom object's email
+	// and meeting links (`$obj-<slug>-mail` and `$obj-<slug>-meeting`) can only be
+	// watched from the custom object itself.
 	WatchedRelationships []AutomationNewParamsTriggerRecordUpdatedTriggerWatchedRelationship `json:"watchedRelationships,omitzero"`
 	paramObj
 }
@@ -10190,7 +10192,9 @@ type AutomationUpdateParamsTriggerRecordUpdatedTrigger struct {
 	// the slug for a custom one) or attribute definition IDs. With no field or
 	// relationship watches, runs on any change.
 	WatchedFields []string `json:"watchedFields,omitzero"`
-	// Relationships whose additions or removals start a run.
+	// Relationships whose additions or removals start a run. A custom object's email
+	// and meeting links (`$obj-<slug>-mail` and `$obj-<slug>-meeting`) can only be
+	// watched from the custom object itself.
 	WatchedRelationships []AutomationUpdateParamsTriggerRecordUpdatedTriggerWatchedRelationship `json:"watchedRelationships,omitzero"`
 	paramObj
 }
