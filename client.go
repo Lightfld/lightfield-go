@@ -61,6 +61,10 @@ type Client struct {
 	// `GET /v1/files/{id}/url`, or a CRM record's `$files` relationship) but never
 	// appear in `GET /v1/files`.
 	File FileService
+	// Knowledge and skills as one tree of fixed roots (`knowledge`, `skills`) and
+	// scopes (`workspace`, `user`, `system`), addressed by path. Upload with
+	// `POST /v1/files` and `purpose: "filesystem"`.
+	Filesystem FilesystemService
 	// Custom objects and relationships are available on Pro and Growth plans. Records
 	// can be fetched and manipulated via these endpoints, and definitions can be
 	// fetched to discover the available custom object types in the system.
@@ -152,6 +156,7 @@ func NewClient(opts ...option.RequestOption) (r Client) {
 	r.Member = NewMemberService(opts...)
 	r.WorkflowRun = NewWorkflowRunService(opts...)
 	r.File = NewFileService(opts...)
+	r.Filesystem = NewFilesystemService(opts...)
 	r.Object = NewObjectService(opts...)
 	r.Email = NewEmailService(opts...)
 	r.Merge = NewMergeService(opts...)

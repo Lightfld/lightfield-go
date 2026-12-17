@@ -872,9 +872,9 @@ type FileNewParams struct {
 	// to Knowledge; promote it separately through the agent or Knowledge workflow. Use
 	// `contact_avatar` for an image that will be set as a contact photo through the
 	// contact `$profilePhotoUrl` field. Use `filesystem` with `path` to place the file
-	// in Knowledge or Skills when the upload completes; this needs an API key with the
-	// `filesystem:create` scope selected, which a full-access key, sandbox session or
-	// MCP session does not have. Only the API key that created the upload can complete
+	// in Knowledge or Skills when the upload completes; API keys need the
+	// `filesystem:create` scope selected, which a full-access key or sandbox session
+	// does not have. Only the API key or MCP user that created the upload can complete
 	// or read it, and file lists omit it. Not returned in responses.
 	//
 	// Any of "meeting_transcript", "meeting_recording", "knowledge_user",
@@ -900,9 +900,9 @@ func (r *FileNewParams) UnmarshalJSON(data []byte) error {
 // to Knowledge; promote it separately through the agent or Knowledge workflow. Use
 // `contact_avatar` for an image that will be set as a contact photo through the
 // contact `$profilePhotoUrl` field. Use `filesystem` with `path` to place the file
-// in Knowledge or Skills when the upload completes; this needs an API key with the
-// `filesystem:create` scope selected, which a full-access key, sandbox session or
-// MCP session does not have. Only the API key that created the upload can complete
+// in Knowledge or Skills when the upload completes; API keys need the
+// `filesystem:create` scope selected, which a full-access key or sandbox session
+// does not have. Only the API key or MCP user that created the upload can complete
 // or read it, and file lists omit it. Not returned in responses.
 type FileNewParamsPurpose string
 
