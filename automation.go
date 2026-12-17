@@ -55,9 +55,9 @@ func NewAutomationService(opts ...option.RequestOption) (r AutomationService) {
 // as the request returns. The permissions on its steps are granted by this
 // request; nobody approves them in the app.
 //
-// Requires an API key whose user is a workspace owner or admin. Returns 422 when
-// `triggers` is empty or the workspace cannot choose the requested `model`; omit
-// `model` or send `auto`.
+// Requires a workspace owner or admin using an API key or an authenticated MCP
+// connection. Returns 422 when `triggers` is empty or the workspace cannot choose
+// the requested `model`; omit `model` or send `auto`.
 //
 // **[Required scope](/using-the-api/scopes/):** `automations:create`
 //
@@ -76,7 +76,8 @@ func (r *AutomationService) New(ctx context.Context, body AutomationNewParams, o
 // resolved directions. Inputs, skills and files set in the app are not part of the
 // response.
 //
-// Requires an API key whose user is a workspace owner or admin.
+// Requires a workspace owner or admin using an API key or an authenticated MCP
+// connection.
 //
 // **[Required scope](/using-the-api/scopes/):** `automations:read`
 //
@@ -101,10 +102,10 @@ func (r *AutomationService) Get(ctx context.Context, id string, opts ...option.R
 // watches set in the app. A paused automation stays paused. A request that changes
 // nothing returns the automation as it is.
 //
-// Requires an API key whose user is a workspace owner or admin. Returns 422 when
-// `triggers` is empty or the workspace cannot choose the requested `model`; omit
-// `model` or send `auto`. Returns 409 when the automation was changed while the
-// request ran.
+// Requires a workspace owner or admin using an API key or an authenticated MCP
+// connection. Returns 422 when `triggers` is empty or the workspace cannot choose
+// the requested `model`; omit `model` or send `auto`. Returns 409 when the
+// automation was changed while the request ran.
 //
 // **[Required scope](/using-the-api/scopes/):** `automations:update`
 //
@@ -128,7 +129,8 @@ func (r *AutomationService) Update(ctx context.Context, id string, body Automati
 // Retrieve an automation for its steps and trigger details. Automations never
 // published from the app and personal assistant automations are not listed.
 //
-// Requires an API key whose user is a workspace owner or admin.
+// Requires a workspace owner or admin using an API key or an authenticated MCP
+// connection.
 //
 // **[Required scope](/using-the-api/scopes/):** `automations:read`
 //
@@ -146,7 +148,8 @@ func (r *AutomationService) List(ctx context.Context, query AutomationListParams
 // Deletes an automation, turns off its triggers and dismisses the runs it has
 // waiting for review. This cannot be undone; deleting it again returns 404.
 //
-// Requires an API key whose user is a workspace owner or admin.
+// Requires a workspace owner or admin using an API key or an authenticated MCP
+// connection.
 //
 // **[Required scope](/using-the-api/scopes/):** `automations:delete`
 //
@@ -168,7 +171,8 @@ func (r *AutomationService) Delete(ctx context.Context, id string, body Automati
 // Stops an automation from starting runs. A paused automation is returned
 // unchanged.
 //
-// Requires an API key whose user is a workspace owner or admin.
+// Requires a workspace owner or admin using an API key or an authenticated MCP
+// connection.
 //
 // **[Required scope](/using-the-api/scopes/):** `automations:update`
 //
@@ -190,7 +194,8 @@ func (r *AutomationService) Pause(ctx context.Context, id string, body Automatio
 // Lets a paused automation start runs again. An active automation is returned
 // unchanged.
 //
-// Requires an API key whose user is a workspace owner or admin.
+// Requires a workspace owner or admin using an API key or an authenticated MCP
+// connection.
 //
 // **[Required scope](/using-the-api/scopes/):** `automations:update`
 //
@@ -619,8 +624,9 @@ func (r *AutomationCreateResponseStepAgentStepPermissionMcpPermission) Unmarshal
 }
 
 type AutomationCreateResponseStepAgentStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -762,8 +768,9 @@ func (r *AutomationCreateResponseStepCodeStepPermissionUnion) UnmarshalJSON(data
 }
 
 type AutomationCreateResponseStepCodeStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -2354,8 +2361,9 @@ func (r *AutomationPauseResponseStepAgentStepPermissionMcpPermission) UnmarshalJ
 }
 
 type AutomationPauseResponseStepAgentStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -2497,8 +2505,9 @@ func (r *AutomationPauseResponseStepCodeStepPermissionUnion) UnmarshalJSON(data 
 }
 
 type AutomationPauseResponseStepCodeStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -3978,8 +3987,9 @@ func (r *AutomationResumeResponseStepAgentStepPermissionMcpPermission) Unmarshal
 }
 
 type AutomationResumeResponseStepAgentStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -4121,8 +4131,9 @@ func (r *AutomationResumeResponseStepCodeStepPermissionUnion) UnmarshalJSON(data
 }
 
 type AutomationResumeResponseStepCodeStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -5605,8 +5616,9 @@ func (r *AutomationRetrieveResponseStepAgentStepPermissionMcpPermission) Unmarsh
 }
 
 type AutomationRetrieveResponseStepAgentStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -5748,8 +5760,9 @@ func (r *AutomationRetrieveResponseStepCodeStepPermissionUnion) UnmarshalJSON(da
 }
 
 type AutomationRetrieveResponseStepCodeStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -7233,8 +7246,9 @@ func (r *AutomationUpdateResponseStepAgentStepPermissionMcpPermission) Unmarshal
 }
 
 type AutomationUpdateResponseStepAgentStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -7376,8 +7390,9 @@ func (r *AutomationUpdateResponseStepCodeStepPermissionUnion) UnmarshalJSON(data
 }
 
 type AutomationUpdateResponseStepCodeStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes" api:"required"`
 	// Any of "API".
 	Type string `json:"type" api:"required"`
@@ -8593,8 +8608,9 @@ func init() {
 
 // The properties Scopes, Type are required.
 type AutomationNewParamsStepAgentStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes,omitzero" api:"required"`
 	// Any of "API".
 	Type string `json:"type,omitzero" api:"required"`
@@ -8701,8 +8717,9 @@ func (u *AutomationNewParamsStepCodeStepPermissionUnion) UnmarshalJSON(data []by
 
 // The properties Scopes, Type are required.
 type AutomationNewParamsStepCodeStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes,omitzero" api:"required"`
 	// Any of "API".
 	Type string `json:"type,omitzero" api:"required"`
@@ -9576,8 +9593,9 @@ func init() {
 
 // The properties Scopes, Type are required.
 type AutomationUpdateParamsStepAgentStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes,omitzero" api:"required"`
 	// Any of "API".
 	Type string `json:"type,omitzero" api:"required"`
@@ -9684,8 +9702,9 @@ func (u *AutomationUpdateParamsStepCodeStepPermissionUnion) UnmarshalJSON(data [
 
 // The properties Scopes, Type are required.
 type AutomationUpdateParamsStepCodeStepPermissionAPIPermission struct {
-	// Lightfield API scopes the step may use, for example `contacts:read`. The API key
-	// must hold every scope it grants, and only a full-access key may grant `*`.
+	// Lightfield API scopes the step may use, for example `contacts:read`. API keys
+	// must hold every scope they grant. A full-access key or an authenticated MCP
+	// connection may grant `*`.
 	Scopes []string `json:"scopes,omitzero" api:"required"`
 	// Any of "API".
 	Type string `json:"type,omitzero" api:"required"`
